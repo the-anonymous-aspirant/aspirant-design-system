@@ -425,6 +425,12 @@ viewport, so a table in a narrow card switches too.
   value (`0`/`false` are real values and still show). The card has padding
   `--space-sm` `--space-md` and a `--space-xs` gap, with the rows' hairline
   between cards. The ink stays inherited (§3.18).
+- **A full row** (`fullRow(row, index) → boolean`, system_3 #12301). A true row
+  draws one `<td colspan>` across every column, filled by the `full-row` slot
+  (`{ row, index }`), where its cells would be: a line that stands in a row's
+  place. It sorts and windows like any row and carries `rowAttrs` and
+  `rowState`, but it is never interactive: no `tabindex`, no `row-click`, no
+  Enter/Space, so only its own controls act. In a card its cell spans the card.
 - **Same row contract.** The card is the same `<tr>`, so `rowAttrs`, `rowState`,
   `row-click` and Enter/Space apply unchanged. Explicit `table`/`rowgroup`/
   `row`/`cell` roles keep the semantics that a changed `display` drops. The

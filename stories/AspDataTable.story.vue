@@ -171,6 +171,10 @@ const selectClicked = ref('(none)')
 const rowAttrsDemo = (row) => ({ 'data-test-row-id': row.id, 'data-test-source': row.owner })
 const rowStateDemo = (row, i) => (i === 1 ? 'active' : i === 3 ? 'muted' : null)
 
+// A full row (system_3 #12301): row 2 stands as one line across every column.
+const fullRows = rows.map((r) => (r.id === 2 ? { ...r, line: 'Removed: Token pipeline.' } : r))
+const isLine = (row) => !!row.line
+
 // Inline status pill for the #cell-status slot demo (kept self-contained;
 // AspBadge would be the real consumer here once both land on main).
 const statusText = { positive: 'Active', caution: 'Draft', negative: 'Failed', neutral: 'Archived' }
@@ -461,6 +465,19 @@ const statusStyle = (v) => ({
           </template>
         </AspDataTable>
       </div>
+    </Variant>
+
+    <Variant title="Full row (fullRow + #full-row)">
+      <p style="margin-bottom: 8px; color: var(--text-muted);">
+        <code>fullRow(row, i) → boolean</code>: a true row draws one cell across every column, filled
+        by the <code>#full-row</code> slot, in its own place in the order. It is never a tab stop and
+        never emits <code>row-click</code>; in a card it spans the card.
+      </p>
+      <AspDataTable :columns="columns" :rows="fullRows" row-key="id" interactive :full-row="isLine">
+        <template #full-row="{ row }">
+          <span style="color: var(--text-muted);">{{ row.line }}</span>
+        </template>
+      </AspDataTable>
     </Variant>
 
     <Variant title="Dark theme">

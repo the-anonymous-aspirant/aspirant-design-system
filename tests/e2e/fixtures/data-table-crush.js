@@ -5,12 +5,16 @@
 // ?identity=0 leaves the identity undeclared; ?narrow=scroll is the matrix
 // opt-out; ?slots=1 is the card-list empty-field case (a slot that renders
 // nothing for some rows, one that renders an empty wrapper, and a checkbox).
+// ?font=iosevka loads the web font the tokens name (system_3 #12932), so a
+// spec that holds its files back mounts the table in the fallback face first.
+// Without it the table stays in the fallback face, as the widths above assume.
 import { createApp, h } from 'vue'
 
 import '../../../build/tokens.css'
 import { AspDataTable } from '../../../src/index.js'
 
 const params = new URLSearchParams(location.search)
+if (params.get('font') === 'iosevka') await import('../../../src/fonts/fonts.css')
 const declare = params.get('identity') !== '0'
 const width = params.get('width') || '1024'
 

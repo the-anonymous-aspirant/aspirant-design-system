@@ -75,6 +75,50 @@ test.describe('fixed layout, a declared identity, 700px of fixed columns', () =>
   })
 })
 
+// The switch decided before the web font loads (system_3 #12932). The 24ch
+// floor is about 196px in the fallback face and 168px in Iosevka, so with the
+// font files held back this fixture switches to cards below about 896px, and
+// with Iosevka loaded below about 864px. A box of 884px fits only in Iosevka.
+test.describe('when the web font loads after the table mounts', () => {
+  const holdFonts = async (page) => {
+    const held = []
+    await page.route('**/*.woff2', (route) => held.push(route))
+    return async () => {
+      // Continue the held requests before the unroute, which would answer them.
+      await Promise.all(held.map((r) => r.continue()))
+      await page.unroute('**/*.woff2')
+      await page.waitForFunction(() => document.fonts.status === 'loaded' && document.fonts.check('16px Iosevka'))
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+      return held.length
+    }
+  }
+  const openHeld = async (page, w) => {
+    const release = await holdFonts(page)
+    await page.goto(`/tests/e2e/fixtures/data-table-crush.html?font=iosevka&width=${w}`, { waitUntil: 'domcontentloaded' })
+    await table(page).waitFor()
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    return release
+  }
+
+  test('a table that fits only in the loaded face shows the cards, then the table once the font loads', async ({ page }) => {
+    const release = await openHeld(page, 884)
+    expect(await mode(page), 'in the fallback face').toBe('cards')
+    expect(await release(), 'font files held back').toBeGreaterThan(0)
+    expect(await mode(page), 'in Iosevka').toBe('table')
+    const fit = await identityFit(page)
+    expect(fit.floor).toBeLessThan(180)
+    expect(fit.width).toBeGreaterThanOrEqual(fit.floor - 0.5)
+    expect(await overflow(page)).toBeLessThanOrEqual(1)
+  })
+
+  test('a table that fits in neither face stays as cards', async ({ page }) => {
+    const release = await openHeld(page, 850)
+    expect(await mode(page), 'in the fallback face').toBe('cards')
+    expect(await release()).toBeGreaterThan(0)
+    expect(await mode(page), 'in Iosevka').toBe('cards')
+  })
+})
+
 test.describe('what is left alone', () => {
   test('the same columns in auto layout, where the table fits, stay a table', async ({ page }) => {
     for (const w of [800, 950, 1024]) {

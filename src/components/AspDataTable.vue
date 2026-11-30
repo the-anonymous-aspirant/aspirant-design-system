@@ -574,11 +574,11 @@ onMounted(() => {
   measureYield()
   resolveSurfaceColor()
   // Widths measured before the web font loads are the fallback face's; the
-  // overflow cue and the yield caps are measurements, so take them again.
-  document.fonts?.ready.then(() => {
-    measureOverflow()
-    measureYield()
-  })
+  // overflow cue, the yield caps and the identity-floor switch are
+  // measurements, so take them again. `ready` can settle before the web
+  // font's load has begun, so `loadingdone` re-measures as well.
+  document.fonts?.ready.then(onFontsLoaded)
+  document.fonts?.addEventListener?.('loadingdone', onFontsLoaded)
   const el = scrollEl.value
   if (el && typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
@@ -602,6 +602,20 @@ onMounted(() => {
   }
 })
 
+// A crush decided in the fallback face measured the 24ch floor in that face's
+// `ch` (wider than Iosevka's, system_3 #12932), and card mode cannot measure
+// the table, so once the fonts load the switch is taken again from table mode:
+// `checkCrush` crushes it again only if it still does not fit. A table locked
+// in card mode by the oscillation guard stays locked.
+const onFontsLoaded = () => {
+  if (crushed.value && !crushLocked.value) {
+    crushed.value = false
+    crushNeed = 0
+  }
+  measureOverflow()
+  measureYield()
+}
+
 // A change to the rendered row set can change the content width (and so the
 // overflow state) without a scroll or resize — recompute after the DOM settles.
 watch(
@@ -619,6 +633,7 @@ onBeforeUnmount(() => {
   bindWindow(false)
   if (resizeObserver) resizeObserver.disconnect()
   if (themeObserver) themeObserver.disconnect()
+  document.fonts?.removeEventListener?.('loadingdone', onFontsLoaded)
   if (flipFrame && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(flipFrame)
 })
 

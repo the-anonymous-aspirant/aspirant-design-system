@@ -87,7 +87,7 @@ Exposes `focus()`, `select()`, and `el` (the inner `<input>`) to a caller holdin
 
 The accepted `type` set is a **closed allowlist** of the single-line text-entry family (§3.85) — never an open string. Each of the seven renders in the identical box and differs only in what the browser does with the keystrokes: masking, `inputmode`, the soft keyboard, autofill. A form mixing a text field with a password or an email field is the common case (a login, a profile) and needs all its fields on one contract, or the DS-styled field sits visibly apart from its native siblings. `type="email"` and `type="password"` are also an a11y *gain* — the right soft keyboard, real masking, password-manager integration.
 
-**Out of contract, deliberately:** `date` / `time` / `datetime-local` / `month` / `week`, `color`, `range`, `file`, `checkbox`, `radio`, and `submit` / `reset` / `button`. Each summons native chrome this component's box does not govern, so admitting one would render a mismatched widget inside a control that claims to be a text field. Reach for a dedicated component instead — `AspCheckbox` exists; the rest do not yet. Autocomplete tokens (`autocomplete="current-password"`, `"email"`) are the caller's to set through the `$attrs` fall-through and are never hardcoded here.
+**Out of contract, deliberately:** `date` / `time` / `datetime-local` / `month` / `week`, `color`, `range`, `file`, `checkbox`, `radio`, and `submit` / `reset` / `button`. Each summons native chrome this component's box does not govern, so admitting one would render a mismatched widget inside a control that claims to be a text field. Reach for a dedicated component instead: `AspCheckbox` for a checkbox, and `AspDateInput` (§24) for `date` and `datetime-local`; the rest do not exist yet. Autocomplete tokens (`autocomplete="current-password"`, `"email"`) are the caller's to set through the `$attrs` fall-through and are never hardcoded here.
 
 `error` takes a string (rendered as the message) or a bare `true` (styles the field invalid with no message, for callers that surface the text elsewhere). An error supersedes a hint — only one message line shows at a time. The `search` type renders a leading `AspIcon`.
 
@@ -856,6 +856,50 @@ trigger reads the bare label. Every group needs its label.
 Props: `modelValue` (v-model), `options` (`[{ value, label, disabled? }]`, or grouped as above), `placeholder`
 (default `Select`), `label`, `labelHint` (#9927; same opt-in hover/focus affordance as `AspInput`'s), `disabled`, `ariaLabel` (accessible name when no visible `label`).
 Emits `update:modelValue`, `open`, `close`.
+
+### 24. `AspDateInput` — built
+
+A day, or a day and a time, in the same field as every other on the form (system_3 #12810, design_conventions §3.184). It renders the browser's own `<input type="date">` or `<input type="datetime-local">` in `AspInput`'s field shell, and draws no calendar. The picker is the platform's own: localised, the one a phone's user already knows, with no dependency. How accessible it is depends on the engine.
+
+**The shell is `AspInput`'s, exactly:**
+- the label row with `labelHint` and the required mark; one `hint` or `error` line;
+- `required`, `disabled` and `surface` (`auto | page | card`), with the dark-setter mark and error state (§3.121);
+- the 34px `.field__control` and the focus look;
+- the typed text at `--text-base` below 768px and `--text-sm` from 768px up.
+
+The component carries a copy of `AspInput`'s styles, as `AspTextarea` does, so `AspInput` itself is untouched. `tests/e2e/date-input.spec.js` renders the two side by side and compares their boxes and focus looks. Unrecognised attributes (`min`, `max`, `step`, `readonly`, `name`, `aria-label`, `data-test`, `@input`, …) fall through to the inner `<input>`. Exposes `focus()` and `el`; a date input has no `select()`.
+
+Props: `modelValue` (v-model), `type` (date | datetime-local), `emptyText` (default `Not set`), `clearable`, `clearLabel` (default `Clear`), `label`, `labelHint`, `hint`, `error`, `required`, `disabled`, `surface`. Emits `update:modelValue` on `input`, and `change` with the value on the input's `change`.
+
+**The value is the input's own string**, never a `Date`:
+- `YYYY-MM-DD`, or `YYYY-MM-DDTHH:mm`;
+- `:ss` or `:ss.sss` only when a `step` allows seconds and they are not zero (the browser writes the shortest form), so accept both;
+- `''` when empty, and for a partly typed field too (as the browser reports it); a `null` reads as `''`.
+
+The component converts and checks nothing: time zones, display forms and validation are the consumer's. Bind `v-model`, never a one-way `:value`, because the field is controlled.
+
+`type` is a **closed allowlist** (§3.85, §3.184 Decision 3). `time`, `month` and `week` join it only through a design ruling that covers their values and empty state; none of them ever joins `AspInput`'s.
+
+**Empty reads as empty in every engine.** Engines draw an empty field three ways: Chromium and Firefox draw a format mask, desktop Safari draws today's date in grey (which reads as a value), and iOS Safari draws nothing.
+- **Empty** is read from the element: `value === ''` and not `validity.badInput`. A partly typed field is not empty.
+- While empty and unfocused, the input carries `data-empty`.
+- **Chromium and WebKit** (`@supports selector(::-webkit-datetime-edit)`): the engine's text is hidden (`opacity: 0`), and the component shows `emptyText` in its place, muted from the field's own ink. The line is `aria-hidden` and takes no pointer events, so a tap still reaches the input.
+- **Firefox and other engines:** no line. The engine's own mask shows, muted, with its calendar button.
+- **Under `forced-colors: active`** the line is hidden and the engine's own text shows.
+- A field whose empty value means something words it with `emptyText` ("Open now", "No limit") and says so in its `hint` too, because Firefox shows its mask, not `emptyText`.
+
+The calendar button stays the browser's, themed by the inherited `color-scheme` (#11585; the component never sets it). In Chromium and WebKit it is a 24×24 target.
+
+**`clearable`** puts a "Clear" text button (`AspButton` `variant="link"`) at the end of the label row, for fields where empty means something. It needs a `label` (a dev warning fires without one).
+- It shows when the field is not empty and is not `disabled`, `readonly` or `required`.
+- Otherwise it keeps its place with `visibility: hidden`, so a long label never re-wraps when a value is picked. That also takes it out of the tab order and the accessibility tree.
+- Its word is `clearLabel`. Its accessible name is that word and the label ("Clear Opens at").
+- Pressing it empties the input and fires bubbling `input`, then `change`, on it, as a user's edit would. So `update:modelValue` and `change` emit `''`, and a consumer's own listener on the input runs too. Focus returns to the input.
+- It takes the label's type, so the row is no taller with it. Its 24×24 hit area is a `::before` under the control, as `AspLabelHint`'s is.
+
+**A form that holds an `AspDateInput` carries `novalidate`.** `min`, `max`, `step` and `required` reach the input and bound the picker, but the browser also checks them on submit and shows its own bubble, before the consumer's line can show. The cost: `novalidate` turns off the browser's checks on the form's *other* fields too, so each of those needs its own check. Show the consumer's checks as §3.184 Decision 4 routes them:
+- a check that stops a save shows at its field through `error`;
+- a note on a date the app accepts, a mark of what is still needed, or a line about two fields together is the consumer's own line beside the fields, never `error`.
 
 ## Deferred (not in v0 10)
 

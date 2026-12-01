@@ -6,6 +6,17 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspDateInput: the browser's own date field in AspInput's shell** (system_3
+  #12810, design_conventions §3.184). A new component for `date` and
+  `datetime-local`, with the same label row, hint and error, required mark,
+  `surface`, 34px box and focus look as `AspInput`. The picker is the
+  browser's own. The value is the input's own string (`YYYY-MM-DD` or
+  `YYYY-MM-DDTHH:mm`), and the component converts nothing. An empty field
+  reads as empty in every engine: Chromium and WebKit show `emptyText` ("Not
+  set") in place of their mask or sample date, and Firefox shows its own
+  mask, muted. `clearable` adds a "Clear" text button in the label row. A
+  form that holds one carries `novalidate`. `AspInput` is unchanged, and its
+  `type` allowlist stays closed.
 - **Icon registry: `prs`, the console's PR list** (system_3 #12230, design
   ack c75887 on system_3 #12076, design_conventions §3.171). A glyph-only name,
   `⇄` (U+21C4), in the console nav set after `tasks`. It is in Iosevka 400

@@ -355,9 +355,11 @@ defineExpose({
 
 /* ---- The date field's own rules (§3.184 Decisions 5 and 6) ---- */
 
-/* WebKit: the value starts at the field's start, as typed text does. The
-   input's 100% height holds the 34px box when iOS would collapse it empty. */
+/* WebKit: the value starts at the field's start, as typed text does, and as
+   the empty line does (WebKit's own start margin would set it 4px further in).
+   The input's 100% height holds the 34px box when iOS would collapse it empty. */
 .field__input::-webkit-date-and-time-value {
+  margin-inline-start: 0;
   text-align: start;
 }
 

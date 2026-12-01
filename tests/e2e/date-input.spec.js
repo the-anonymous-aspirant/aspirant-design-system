@@ -6,8 +6,10 @@ import { expect, test } from '@playwright/test'
 // checked against AspInput itself, not against numbers copied from it.
 
 const FIXTURE = '/tests/e2e/fixtures/date-input.html'
-const open = (page, theme, extra = '') =>
-  page.goto(`${FIXTURE}?theme=${theme}${extra}`, { waitUntil: 'networkidle' })
+const open = async (page, theme, extra = '') => {
+  await page.goto(`${FIXTURE}?theme=${theme}${extra}`, { waitUntil: 'networkidle' })
+  await page.locator('#text input').waitFor()
+}
 
 const probe = (page, id) => page.locator(`#${id}`)
 const input = (page, id) => page.locator(`#${id} input`)
@@ -15,12 +17,49 @@ const line = (page, id) => page.locator(`#${id} .field__empty-text`)
 const clear = (page, id) => page.locator(`#${id} [data-asp-date-clear]`)
 const events = (page) => page.evaluate(() => window.__events.splice(0))
 
+// The line exists only where the engine draws its text as
+// ::-webkit-datetime-edit (Chromium, WebKit). Firefox shows its own mask,
+// muted from the field's ink, and no line (§3.184 Decision 5).
+const hasLine = (browserName) => browserName !== 'firefox'
+
+// An empty, unfocused field reads as empty: data-empty, and the line where the
+// engine has one.
+const expectShownEmpty = async (page, id, browserName) => {
+  await expect(input(page, id)).toHaveAttribute('data-empty', '')
+  if (hasLine(browserName)) await expect(line(page, id)).toBeVisible()
+  else await expect(line(page, id)).toBeHidden()
+}
+
+// The colour an element gets from `rule` under an ancestor whose colour is
+// --text-body: the field's own ink, as the component mutes from it.
+const inkUnderBody = (page, rule) =>
+  page.evaluate((rule) => {
+    const outer = document.createElement('span')
+    outer.style.color = 'var(--text-body)'
+    const inner = document.createElement('span')
+    inner.style.color = rule
+    outer.append(inner)
+    document.body.append(outer)
+    const c = getComputedStyle(inner).color
+    outer.remove()
+    return c
+  }, rule)
+
 // One segment typed by keyboard, then focus leaves: the value is '' but the
-// field holds a partial entry (validity.badInput).
+// field holds a partial entry (validity.badInput). Returns whether the engine
+// took one: Playwright's Linux WebKit draws no segments and takes no typing
+// into a date field, so there is no partial entry to test there.
 const typePartly = async (page, id) => {
   await input(page, id).focus()
   await page.keyboard.type('1')
   await input(page, id).evaluate((el) => el.blur())
+  return input(page, id).evaluate((el) => el.validity.badInput)
+}
+// Only WebKit may skip; every other engine must hold the partial entry.
+const typePartlyOrSkip = async (page, id, browserName) => {
+  const partial = await typePartly(page, id)
+  test.skip(browserName === 'webkit' && !partial, 'this WebKit build takes no typing into a date field')
+  expect(partial, 'the field holds a partial entry').toBe(true)
 }
 
 // Decode a PNG in the page, so pixels are read without a dependency.
@@ -146,6 +185,7 @@ for (const theme of ['light', 'dark']) {
 
     test("4. the value round-trips as the input's own string; a null reads as empty", async ({
       page,
+      browserName,
     }) => {
       await events(page)
       await input(page, 'roundtrip').fill('2026-12-20')
@@ -157,41 +197,41 @@ for (const theme of ['light', 'dark']) {
       expect(dt.map((e) => e.value)).toEqual(['2026-12-20T00:00'])
 
       await expect(input(page, 'date-null')).toHaveValue('')
-      await expect(input(page, 'date-null')).toHaveAttribute('data-empty', '')
-      await expect(line(page, 'date-null')).toBeVisible()
+      await expectShownEmpty(page, 'date-null', browserName)
     })
 
     test("5. empty and unfocused: data-empty, and the line in --text-muted mixed from the field's own ink", async ({
       page,
+      browserName,
     }) => {
-      for (const id of ['date-empty', 'dt-empty']) {
-        await expect(input(page, id)).toHaveAttribute('data-empty', '')
-        await expect(line(page, id)).toBeVisible()
-        await expect(line(page, id)).toHaveText('Not set')
+      for (const id of ['date-empty', 'dt-empty', 'card']) await expectShownEmpty(page, id, browserName)
+      if (hasLine(browserName)) {
+        await expect(line(page, 'date-empty')).toHaveText('Not set')
+        await expect(line(page, 'clearable-empty')).toHaveText('No limit')
+        // --text-muted mixed from --text-body, as AspInput's placeholder is; on
+        // a dark card too, not from the card's white.
+        const muted = await inkUnderBody(page, 'var(--text-muted)')
+        await expect(line(page, 'date-empty')).toHaveCSS('color', muted)
+        await expect(line(page, 'card')).toHaveCSS('color', muted)
+      } else {
+        // Firefox: the engine's own mask, and its calendar button, in the
+        // field's ink muted the same way; once filled, the full ink.
+        const muted = await inkUnderBody(page, 'color-mix(in srgb, var(--text-body) 88%, transparent)')
+        await expect(input(page, 'date-empty')).toHaveCSS('color', muted)
+        await expect(input(page, 'card')).toHaveCSS('color', muted)
+        await expect(input(page, 'date-filled')).toHaveCSS(
+          'color',
+          await inkUnderBody(page, 'var(--text-body)')
+        )
       }
-      const expected = await page.evaluate(() => {
-        const outer = document.createElement('span')
-        outer.style.color = 'var(--text-body)'
-        const inner = document.createElement('span')
-        inner.style.color = 'var(--text-muted)'
-        outer.append(inner)
-        document.body.append(outer)
-        const c = getComputedStyle(inner).color
-        outer.remove()
-        return c
-      })
-      await expect(line(page, 'date-empty')).toHaveCSS('color', expected)
-      // On a dark card it still mutes from --text-body, not the card's white.
-      await expect(line(page, 'card')).toHaveCSS('color', expected)
-      await expect(line(page, 'clearable-empty')).toHaveText('No limit')
     })
 
-    test('5. focus and a value both drop data-empty and the line', async ({ page }) => {
+    test('5. focus and a value both drop data-empty and the line', async ({ page, browserName }) => {
       await input(page, 'date-empty').focus()
       await expect(input(page, 'date-empty')).not.toHaveAttribute('data-empty')
       await expect(line(page, 'date-empty')).toBeHidden()
       await input(page, 'date-empty').evaluate((el) => el.blur())
-      await expect(line(page, 'date-empty')).toBeVisible()
+      await expectShownEmpty(page, 'date-empty', browserName)
 
       await input(page, 'date-empty').fill('2026-12-20')
       await input(page, 'date-empty').evaluate((el) => el.blur())
@@ -200,15 +240,18 @@ for (const theme of ['light', 'dark']) {
       await expect(line(page, 'date-filled')).toBeHidden()
     })
 
-    test('5. a partly typed field is not empty: no data-empty, no line', async ({ page }) => {
-      await typePartly(page, 'roundtrip')
-      expect(await input(page, 'roundtrip').evaluate((el) => el.validity.badInput)).toBe(true)
+    test('5. a partly typed field is not empty: no data-empty, no line', async ({
+      page,
+      browserName,
+    }) => {
+      await typePartlyOrSkip(page, 'roundtrip', browserName)
       await expect(input(page, 'roundtrip')).toHaveValue('')
       await expect(input(page, 'roundtrip')).not.toHaveAttribute('data-empty')
       await expect(line(page, 'roundtrip')).toBeHidden()
     })
 
-    test('5. a click on the line reaches the input', async ({ page }) => {
+    test('5. a click on the line reaches the input', async ({ page, browserName }) => {
+      test.skip(!hasLine(browserName), 'Firefox draws no line')
       // The line takes no pointer events, so a click at its place lands on the
       // input under it.
       const box = await line(page, 'date-empty').boundingBox()
@@ -218,7 +261,9 @@ for (const theme of ['light', 'dark']) {
 
     test("5. Chromium: while empty, the engine's mask is not painted and the calendar indicator is", async ({
       page,
+      browserName,
     }) => {
+      test.skip(browserName !== 'chromium', 'reads the indicator over CDP')
       // Take the component's own line out, so what is left is what the engine
       // paints: no mask, only the indicator.
       await page.addStyleTag({ content: '#date-empty .field__empty { visibility: hidden }' })
@@ -285,8 +330,8 @@ for (const theme of ['light', 'dark']) {
       await expect(probe(page, 'rensa').getByRole('button')).toHaveAccessibleName('Rensa Slutdatum')
     })
 
-    test('8. Clear shows once a field is partly typed', async ({ page }) => {
-      await typePartly(page, 'clearable-empty')
+    test('8. Clear shows once a field is partly typed', async ({ page, browserName }) => {
+      await typePartlyOrSkip(page, 'clearable-empty', browserName)
       await expect(clear(page, 'clearable-empty')).toBeVisible()
     })
 
@@ -310,15 +355,16 @@ for (const theme of ['light', 'dark']) {
 
     test('8. Clear on a partly typed field leaves no bad input, and the line shows once focus leaves', async ({
       page,
+      browserName,
     }) => {
-      await typePartly(page, 'clearable-empty')
+      await typePartlyOrSkip(page, 'clearable-empty', browserName)
       await clear(page, 'clearable-empty').click()
       expect(await input(page, 'clearable-empty').evaluate((el) => el.validity.badInput)).toBe(
         false
       )
       await expect(input(page, 'clearable-empty')).toBeFocused()
       await input(page, 'clearable-empty').evaluate((el) => el.blur())
-      await expect(line(page, 'clearable-empty')).toBeVisible()
+      await expectShownEmpty(page, 'clearable-empty', browserName)
       await expect(clear(page, 'clearable-empty')).toBeHidden()
     })
 
@@ -334,8 +380,11 @@ for (const theme of ['light', 'dark']) {
       expect(clearBox.x + clearBox.width).toBeLessThanOrEqual(filled.x + filled.width + 0.5)
       await clear(page, 'clearable-long').click()
       await expect(clear(page, 'clearable-long')).toBeHidden()
+      // Within 0.01px: Firefox rounds a box's float differently between reads.
       const empty = await row.boundingBox()
-      expect([empty.x, empty.width, empty.height]).toEqual([filled.x, filled.width, filled.height])
+      expect(empty.x).toBeCloseTo(filled.x, 2)
+      expect(empty.width).toBeCloseTo(filled.width, 2)
+      expect(empty.height).toBeCloseTo(filled.height, 2)
     })
 
     test("9. Clear's hit area is at least 24x24, also while pressed, and the row is no taller with it", async ({
@@ -378,13 +427,14 @@ for (const theme of ['light', 'dark']) {
 
       const rowOf = (id) => probe(page, id).locator('.field__label-row').boundingBox()
       const plain = await rowOf('date-filled')
-      expect((await rowOf('clearable')).height).toBe(plain.height)
+      expect((await rowOf('clearable')).height).toBeCloseTo(plain.height, 2)
       await clear(page, 'clearable').click()
       await expect(clear(page, 'clearable')).toBeHidden()
-      expect((await rowOf('clearable')).height).toBe(plain.height)
+      expect((await rowOf('clearable')).height).toBeCloseTo(plain.height, 2)
     })
 
-    test('9. Chromium: the calendar indicator is at least 24x24', async ({ page }) => {
+    test('9. Chromium: the calendar indicator is at least 24x24', async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'reads the indicator over CDP')
       for (const id of ['date-empty', 'dt-filled']) {
         const ind = await indicatorBox(page, id)
         expect(ind.width, id).toBeGreaterThanOrEqual(24)
@@ -398,7 +448,10 @@ for (const theme of ['light', 'dark']) {
 
     test('5. the empty line clears 4.5:1 against its field, on the page, on a dark card and in AspModal', async ({
       page,
+      browserName,
     }) => {
+      // Firefox has no line: its own muted mask is what an empty field shows.
+      const shown = (id) => (hasLine(browserName) ? line(page, id) : input(page, id))
       await page.setViewportSize({ width: 1440, height: 1200 })
       // The page and the card without the modal's scrim over them, then the modal.
       for (const [extra, ids] of [
@@ -407,7 +460,7 @@ for (const theme of ['light', 'dark']) {
       ]) {
         await open(page, theme, extra)
         for (const id of ids) {
-          const ratio = await pixelContrast(page, line(page, id))
+          const ratio = await pixelContrast(page, shown(id))
           expect(ratio, `${id}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5)
         }
       }

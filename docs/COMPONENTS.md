@@ -197,8 +197,10 @@ Emits: `update:open`, `open`, `close`.
 **Focus on open (system_3 #12335).** By default the panel itself takes focus
 (`tabindex="-1"`, named by the title). A screen reader starts at the title, and
 the first Tab reaches the first control in document order; Shift+Tab reaches the
-last. Focus never opens on the ✕, where a first Enter closed the dialog. A dialog
-opened to type into names its target with `initialFocus`:
+last. Focus never opens on the ✕, where a first Enter closed the dialog. The
+panel shows no focus ring: it is not a control, and the first Tab puts the ring
+on the first control. A dialog opened to type into names its target with
+`initialFocus`:
 - a CSS selector, resolved inside the panel (`initial-focus="[data-test='name']"`);
 - an element;
 - a function returning an element, called once the content has rendered. A

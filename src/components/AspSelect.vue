@@ -890,6 +890,15 @@ watch(() => props.disabled, (d) => d && closePanel({ focusTrigger: false }))
   color: var(--text-on-dark);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
+  /* The open panel's edge (system_3 #12292). In dark its fill meets the page at
+     about 1.2:1, so without an edge it had none. The divider ink, drawn as an
+     outline inside the box: no width is added, so the panel keeps the width
+     and the window gutter it is placed with (§3.151), and the outline paints
+     over a highlighted option rather than under it. Its fill is the card's
+     under text.on-dark, so it takes the on-dark share. */
+  --border-divider: var(--border-divider-on-dark);
+  outline: 1px solid var(--border-divider);
+  outline-offset: -1px;
 }
 
 

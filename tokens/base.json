@@ -186,6 +186,14 @@
         "value": "#cccccc",
         "comment": "Neutral divider"
       },
+      "divider": {
+        "value": "color-mix(in srgb, currentColor 20%, transparent)",
+        "comment": "A RULE between rows, and the edge of a floating panel: decoration, never a control's boundary (that is border.control). Relative to the inherited ink, like text.muted, because no single grey reads as faintly on every surface: #cccccc is 1.26:1 on the light page but 10.84:1 on the dark one. The ruled band is 1.3-1.6:1. No one share of the ink holds it on every surface (a dark ink on a light fill needs 16-28%, a light ink on a dark fill 9-17%), so the share is set where the ink is: 20% here, for the light theme's light surfaces (1.38:1 on the page, 1.40 on the elevated surface); 14% in the dark theme (color.border.dark.divider); and border.divider-on-dark on a surface that sets text.on-dark over a dark fill. Under a muted ink (a header cell) it is about 0.88 of that, a shade fainter. border.subtle is left as it is: it is also a fill under a fixed dark ink and the edge of secondary buttons. system_3 #12292."
+      },
+      "divider-on-dark": {
+        "value": "color-mix(in srgb, currentColor 13%, transparent)",
+        "comment": "The divider on a surface that sets text.on-dark over a dark fill, in either theme: AspCard and the open AspSelect panel re-point --border-divider to it. 13% of #ffffff measures 1.47:1 on the light theme's card (#424242) and 1.51 on the dark theme's (#2a2a2a); the light theme's 20% would be 1.89 there. system_3 #12292."
+      },
       "control": {
         "value": "#767676",
         "comment": "Rest boundary for a CONTROL whose edge is what identifies it as operable (AspInput/AspSelect/AspTextarea). Separate from border.subtle because the floors differ: a divider is decoration, a control edge is a WCAG 1.4.11 non-text 3:1 obligation. #cccccc measured 1.26:1 against the light page and 1.53:1 against the control's own --surface-elevated fill, so on the light theme the control had no visible outline at all. #767676 measures 3.57:1 against the page and 4.31:1 against the fill. Dark theme keeps #cccccc (7.87 / 10.84 / 8.94) via color.border.dark.control. system_3 task #4061, corpus §3.72."

@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Row rules and the open select's edge (#12292)</title>
+<script>
+  if (new URLSearchParams(location.search).get('theme') === 'dark')
+    document.documentElement.setAttribute('data-theme', 'dark')
+</script>
+<style>
+  /* As the apps paint it: the theme's page and ambient ink. */
+  body { background: var(--surface-page); color: var(--text-body); margin: 0; padding: 16px; }
+  section { margin-bottom: 24px; padding: 12px; }
+  .elevated { background: var(--surface-elevated); color: var(--text-body); }
+</style>
+<div id="app"></div>
+<script type="module" src="./divider.js"></script>

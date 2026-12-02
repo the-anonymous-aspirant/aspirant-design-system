@@ -299,6 +299,10 @@
         "control": {
           "value": "#cccccc",
           "comment": "Dark-theme control rest boundary. The light-theme value is darkened to clear 3:1 on a near-white page; in dark the original #cccccc already measures 7.87:1 against the --surface-elevated fill, 10.84:1 against the page and 8.94:1 against the card, so it is kept rather than moved. system_3 task #4061."
+        },
+        "divider": {
+          "value": "color-mix(in srgb, currentColor 14%, transparent)",
+          "comment": "Dark-theme divider: 14% of the ink measures 1.43:1 on the dark page (#1a1a1a under #e0e0e0) and 1.45 on the elevated surface (#333333). The light theme's 20% would be 1.65 and 1.71. system_3 #12292."
         }
       }
     }

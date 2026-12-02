@@ -1138,7 +1138,11 @@ const tableStyle = computed(() => {
 .data-table td {
   padding: var(--space-sm) var(--space-md);
   text-align: left;
-  border-bottom: 1px solid var(--border-subtle);
+  /* A row rule is decoration: --border-divider is a share of the cell's own
+     ink, so it reads as faintly on a dark page as on a light one, and AspCard
+     sets the share for its dark fill (system_3 #12292).
+     --border-subtle is #cccccc in both themes, as bright as the text in dark. */
+  border-bottom: 1px solid var(--border-divider);
   vertical-align: middle;
 }
 
@@ -1301,7 +1305,7 @@ const tableStyle = computed(() => {
   row-gap: var(--space-2xs);
   padding: var(--space-sm) var(--space-md);
   margin-bottom: var(--space-xs);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-divider);
 }
 .data-table--cards-figure .data-table__row {
   grid-template-columns: minmax(0, 1fr) auto;

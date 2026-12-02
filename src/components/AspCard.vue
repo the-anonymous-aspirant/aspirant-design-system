@@ -74,6 +74,9 @@ const onKeydown = (event) => {
   border: 2px solid var(--border-card);
   background: var(--surface-card);
   color: var(--text-on-dark);
+  /* A light ink on a dark fill in both themes: the divider's share for it
+     (system_3 #12292). A table in a card rules its rows with this. */
+  --border-divider: var(--border-divider-on-dark);
   transition: transform var(--transition-fast), box-shadow var(--transition-fast),
     border-color var(--transition-fast);
   text-align: left;

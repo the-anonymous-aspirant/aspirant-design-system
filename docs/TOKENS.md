@@ -73,6 +73,8 @@ Solid anchors, tinted-bg variants, text-on-tinted-bg variants, and AA-tuned bold
 |---|---|---|
 | `--border-card` | `#ffb300` | Amber border matching heading color |
 | `--border-subtle` | `#cccccc` | Neutral divider |
+| `--border-divider` | `color-mix(in srgb, currentColor 20%, transparent)`; dark `14%` | A rule between rows, and a floating panel's edge (`AspDataTable`, the open `AspSelect` panel). A share of the ink, so it is 1.3-1.6:1 on every surface in both themes (#12292) |
+| `--border-divider-on-dark` | `color-mix(in srgb, currentColor 13%, transparent)` | The divider's share under `--text-on-dark` on a dark fill; `AspCard` and the `AspSelect` panel set `--border-divider` to it |
 
 ## Typography
 

@@ -28,12 +28,27 @@ test('focus enters the dialog on open and returns to the trigger on close', asyn
   await page.locator('#open-main').click()
   await expect(panel(page)).toBeVisible()
 
-  // First focusable inside the panel is the ✕.
-  await expect(page.locator('.modal__close')).toBeFocused()
+  // The panel itself, named by the title, and not the ✕ (system_3 #12335):
+  // a screen reader starts at "Main dialog", and Enter closes nothing.
+  await expect(panel(page)).toBeFocused()
+  await expect(page.locator('.modal__close')).not.toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(panel(page)).toBeVisible()
+  await expect(page.locator('#closes')).toHaveText('0')
 
   await page.keyboard.press('Escape')
   await expect(panel(page)).toBeHidden()
   await expect(page.locator('#open-main')).toBeFocused()
+})
+
+test('Tab from the panel goes to the first control, in document order', async ({ page }) => {
+  await openMain(page)
+  await expect(panel(page)).toBeFocused()
+  await page.keyboard.press('Tab')
+  // The ✕ is first in the panel's document order, so it is first by Tab.
+  await expect(page.locator('.modal__close')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.locator('#field')).toBeFocused()
 })
 
 test('Tab cycles inside the dialog and never reaches the page behind it', async ({ page }) => {
@@ -50,9 +65,66 @@ test('Tab cycles inside the dialog and never reaches the page behind it', async 
 
 test('Shift+Tab wraps backwards from the first element to the last', async ({ page }) => {
   await openMain(page)
+  await page.keyboard.press('Tab')
   await expect(page.locator('.modal__close')).toBeFocused()
   await page.keyboard.press('Shift+Tab')
   await expect(page.locator('#confirm')).toBeFocused()
+})
+
+test('Shift+Tab from the panel goes to the last control', async ({ page }) => {
+  await openMain(page)
+  await expect(panel(page)).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(page.locator('#confirm')).toBeFocused()
+})
+
+// --- initialFocus (system_3 #12335) ------------------------------------------
+// A consumer names where focus goes on open. Each form is driven through one
+// dialog; every unusable target falls back to the panel, never to the ✕ and
+// never outside the dialog.
+
+const namedPanel = (page) => page.locator('.modal__panel').filter({ hasText: 'Named dialog' })
+const openNamedVia = async (page, button) => {
+  await page.locator(button).focus()
+  await page.locator(button).click()
+  await expect(namedPanel(page)).toBeVisible()
+}
+
+test('initialFocus as a selector focuses that field, not the first one', async ({ page }) => {
+  await openNamedVia(page, '#open-named-selector')
+  await expect(page.locator('[data-test="named-second"]')).toBeFocused()
+})
+
+test('initialFocus as a function reaches a ref filled only once the dialog renders', async ({
+  page,
+}) => {
+  await openNamedVia(page, '#open-named-fn')
+  await expect(page.locator('[data-test="named-fn"]')).toBeFocused()
+})
+
+for (const [button, what] of [
+  ['#open-named-missing', 'a selector that matches nothing in the dialog'],
+  ['#open-named-invalid', 'an invalid selector'],
+  ['#open-named-disabled', 'a disabled field'],
+  ['#open-named-outside', 'an element outside the dialog'],
+]) {
+  test(`initialFocus naming ${what} falls back to the panel`, async ({ page }) => {
+    await openNamedVia(page, button)
+    await expect(namedPanel(page)).toBeFocused()
+    await expect(page.locator('#outside-target')).not.toBeFocused()
+  })
+}
+
+test('with initialFocus, Tab stays inside and focus returns to the opener', async ({ page }) => {
+  await openNamedVia(page, '#open-named-selector')
+  for (let i = 0; i < 8; i += 1) {
+    await page.keyboard.press('Tab')
+    await expect(page.locator('#outside-target')).not.toBeFocused()
+    expect(await namedPanel(page).evaluate((el) => el.contains(document.activeElement))).toBe(true)
+  }
+  await page.keyboard.press('Escape')
+  await expect(namedPanel(page)).toBeHidden()
+  await expect(page.locator('#open-named-selector')).toBeFocused()
 })
 
 test('a dialog with nothing focusable still holds focus on its panel', async ({ page }) => {
@@ -155,7 +227,7 @@ test('the side sheet traps focus and closes on Esc, returning focus to the trigg
   await page.locator('#open-sheet').focus()
   await page.locator('#open-sheet').click()
   await expect(sheetPanel(page)).toBeVisible()
-  await expect(page.locator('.modal__close')).toBeFocused()
+  await expect(sheetPanel(page)).toBeFocused()
 
   await page.keyboard.press('Escape')
   await expect(sheetPanel(page)).toBeHidden()

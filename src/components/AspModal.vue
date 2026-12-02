@@ -47,6 +47,21 @@ const props = defineProps({
   /** Hide the ✕. The dialog then needs a close affordance in the footer. */
   showClose: { type: Boolean, default: true },
   closeLabel: { type: String, default: 'Close dialog' },
+  /**
+   * Where focus goes when the dialog opens (system_3 #12335). By default it is
+   * the panel itself, never the ✕: a screen reader starts at the dialog's name,
+   * and the first Tab goes to the first control. A dialog opened to type into
+   * names its first field instead, as one of:
+   * - a CSS selector, resolved inside the panel (`'#client-name'`);
+   * - an element;
+   * - a function returning an element, called once the content has rendered.
+   *   A template ref is still empty when `open` turns true, so pass
+   *   `() => nameRef.value` (or `() => nameRef.value?.el` for AspInput) rather
+   *   than the ref's value.
+   * A target that is missing, outside the panel, hidden, or that will not take
+   * focus falls back to the panel.
+   */
+  initialFocus: { type: [String, Object, Function], default: null },
 })
 
 const emit = defineEmits(['update:open', 'close', 'open'])
@@ -90,6 +105,39 @@ const unlockScroll = () => {
   document.body.style.paddingRight = savedPaddingRight
 }
 
+// --- initial focus ----------------------------------------------------------
+
+const isShown = (el) => el.getClientRects().length > 0
+
+// Called by the trap after the panel has rendered (see useFocusTrap's
+// `initialFocus`). Always returns an element inside the panel: the named
+// target when it is usable, else the panel.
+const resolveInitialFocus = () => {
+  const root = panel.value
+  if (!root) return null
+  let target = props.initialFocus
+  if (typeof target === 'function') target = target()
+  if (typeof target === 'string') {
+    try {
+      target = root.querySelector(target)
+    } catch {
+      // An invalid selector names nothing.
+      target = null
+    }
+  }
+  const usable =
+    target instanceof HTMLElement && target !== root && root.contains(target) && isShown(target)
+  return usable ? target : root
+}
+
+const focusOnOpen = async () => {
+  await trap.activate({ initialFocus: resolveInitialFocus })
+  // A named target that refuses focus (disabled, say) leaves focus where it
+  // was, outside the dialog. The panel takes it instead.
+  const root = panel.value
+  if (props.open && root && !root.contains(document.activeElement)) root.focus()
+}
+
 // --- open/close -------------------------------------------------------------
 
 const close = () => {
@@ -122,7 +170,7 @@ watch(
     if (isOpen) {
       lockScroll()
       emit('open')
-      trap.activate()
+      focusOnOpen()
     } else {
       unlockScroll()
       trap.deactivate()
@@ -155,8 +203,10 @@ onBeforeUnmount(() => {
         @keydown="onKeydown"
       >
         <!--
-          tabindex="-1" so the dialog can hold focus when its body contains
-          nothing focusable — see useFocusTrap. Not keyboard-reachable by Tab.
+          tabindex="-1" so the panel can hold focus: it is where focus lands on
+          open unless the consumer names a target (`initialFocus`), and where
+          it stays when the body holds nothing focusable — see useFocusTrap.
+          Not keyboard-reachable by Tab.
         -->
         <div
           :id="`${uid}-panel`"

@@ -90,8 +90,11 @@ export function useFocusTrap(containerRef) {
 
   /**
    * @param {object} [options]
-   * @param {HTMLElement|null} [options.initialFocus] element to focus instead of
-   *   the first focusable one (e.g. a destructive dialog focusing Cancel).
+   * @param {HTMLElement|(() => HTMLElement|null)|null} [options.initialFocus]
+   *   element to focus instead of the first focusable one (e.g. a destructive
+   *   dialog focusing Cancel). A function is called after the container has
+   *   rendered, so it can name an element that does not exist yet when the
+   *   trap is activated (AspModal's `initialFocus`, system_3 #12335).
    */
   const activate = async ({ initialFocus = null } = {}) => {
     if (active) return
@@ -101,7 +104,8 @@ export function useFocusTrap(containerRef) {
 
     // The container is typically rendered in the same tick that opened it.
     await nextTick()
-    const target = initialFocus || focusable()[0] || containerRef.value
+    const wanted = typeof initialFocus === 'function' ? initialFocus() : initialFocus
+    const target = wanted || focusable()[0] || containerRef.value
     target?.focus()
   }
 

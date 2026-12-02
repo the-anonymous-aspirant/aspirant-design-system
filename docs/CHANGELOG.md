@@ -6,6 +6,19 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspModal: focus opens on the panel, and a consumer can name the target**
+  (system_3 #12335, design's ruling in the task, from the #11498 invoicing
+  review, finding W2-12). Until now every dialog put focus on its ✕, the first
+  focusable element, so a first Enter closed the dialog and a screen reader said
+  "Close dialog" before the title. Now the panel, named by the title, takes
+  focus, and the first Tab reaches the first control. The new `initialFocus`
+  prop names another target: a selector inside the panel, an element, or a
+  function returning one. A target that cannot take focus falls back to the
+  panel. **Consumers see this with the pin bump:** a spec that expects the ✕
+  focused on open now finds the panel focused. `useFocusTrap`'s `activate`
+  also accepts a function for `initialFocus`, and without one it behaves as
+  before.
+
 - **AspDateInput: the browser's own date field in AspInput's shell** (system_3
   #12810, design_conventions §3.184). A new component for `date` and
   `datetime-local`, with the same label row, hint and error, required mark,

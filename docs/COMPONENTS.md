@@ -189,14 +189,31 @@ and slides in from — the left. The entry is a slide from the anchored edge wit
 scrim fade; under `prefers-reduced-motion: reduce` the transform is dropped.
 
 Props: `open` (v-model), `title`, `size` (`sm` | `md` | `lg` | `fullscreen`),
-`placement` (`center` | `end`), `dismissible`, `showClose`, `closeLabel`, `ariaLabel`.
+`placement` (`center` | `end`), `dismissible`, `showClose`, `closeLabel`, `ariaLabel`,
+`initialFocus`.
 Slots: default (body), `footer`.
 Emits: `update:open`, `open`, `close`.
 
+**Focus on open (system_3 #12335).** By default the panel itself takes focus
+(`tabindex="-1"`, named by the title). A screen reader starts at the title, and
+the first Tab reaches the first control in document order; Shift+Tab reaches the
+last. Focus never opens on the ✕, where a first Enter closed the dialog. A dialog
+opened to type into names its target with `initialFocus`:
+- a CSS selector, resolved inside the panel (`initial-focus="[data-test='name']"`);
+- an element;
+- a function returning an element, called once the content has rendered. A
+  template ref is still empty when `open` turns true, so pass
+  `() => nameRef.value` (for `AspInput`, `() => nameRef.value?.el`), not the
+  ref's value.
+
+A target that is missing, hidden, outside the panel or that refuses focus
+(disabled) falls back to the panel, never to the ✕ and never outside the dialog.
+The trap and the return of focus to the opener are unchanged.
+
 Behaviour worth knowing: the scrim closes only when the press both *starts and
 ends* on it, so a text selection dragged out of the panel does not discard a
-draft. A dialog with nothing focusable in it still takes focus on its own panel
-(`tabindex="-1"`) so Tab cannot walk out to the page behind.
+draft. A dialog with nothing focusable in it still holds focus on its own panel,
+so Tab cannot walk out to the page behind.
 
 ### 9. `AspBackButton` — ✅ shipped
 
@@ -918,6 +935,9 @@ The calendar button stays the browser's, themed by the inherited `color-scheme` 
 - `useFocusTrap` — ✅ shipped with `AspModal`; exported from the barrel. Takes a ref to a
   container, confines Tab/Shift-Tab to it, and restores focus to whatever was focused before
   `activate()` (captured at activation, not read at release — by then the trigger may be gone).
+  `activate({ initialFocus })` takes an element, or a function called after the container
+  renders; with neither it focuses the first focusable element (AspModal passes its own
+  resolver, which defaults to the panel).
   `AspSidebar`'s mobile overlay is the other named candidate, not yet wired.
 - `useKeyboard` — escape / arrow keys for menus + modals
 

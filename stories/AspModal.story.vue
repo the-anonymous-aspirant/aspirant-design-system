@@ -7,6 +7,7 @@ import AspSelect from '../src/components/AspSelect.vue'
 
 const basic = ref(false)
 const withFooter = ref(false)
+const namedFocus = ref(false)
 const sm = ref(false)
 const md = ref(false)
 const lg = ref(false)
@@ -75,11 +76,16 @@ const paragraphs = Array.from(
         as the centred dialog. Under <code>prefers-reduced-motion</code> the slide is dropped.
       </p>
       <p>
-        <strong>Keyboard and focus:</strong> focus enters the panel on open and returns to the
-        trigger on close; Tab cycles inside the dialog and cannot reach the page behind it; Esc
-        closes when <code>dismissible</code>. Clicking the scrim closes only when the press both
-        starts and ends there, so a text selection dragged out of the panel does not discard a
-        draft. Body scroll is locked while open (ref-counted, so nesting works).
+        <strong>Keyboard and focus:</strong> on open, focus goes to the panel itself, which is named
+        by the title, so a screen reader starts at the title and the first Tab reaches the first
+        control. It never goes to the ✕, where a first Enter would close the dialog. A dialog opened
+        to type into names its first field with <code>initialFocus</code>: a selector inside the
+        panel, an element, or a function returning one. A target that is missing, hidden, disabled
+        or outside the panel falls back to the panel. Focus returns to the trigger on close; Tab
+        cycles inside the dialog and cannot reach the page behind it; Esc closes when
+        <code>dismissible</code>. Clicking the scrim closes only when the press both starts and ends
+        there, so a text selection dragged out of the panel does not discard a draft. Body scroll is
+        locked while open (ref-counted, so nesting works).
       </p>
     </template>
 
@@ -100,6 +106,24 @@ const paragraphs = Array.from(
         <template #footer>
           <AspButton variant="ghost" @click="withFooter = false">Cancel</AspButton>
           <AspButton variant="primary" @click="withFooter = false">Create</AspButton>
+        </template>
+      </AspModal>
+    </Variant>
+
+    <Variant title="Focus on a named field (initialFocus)">
+      <AspButton @click="namedFocus = true">Rename</AspButton>
+      <AspModal
+        v-model:open="namedFocus"
+        title="Rename task"
+        initial-focus="[data-test='rename-title']"
+      >
+        <div class="form">
+          <AspInput v-model="taskTitle" label="Title" data-test="rename-title" />
+          <AspSelect v-model="assignee" label="Assignee" :options="ASSIGNEES" />
+        </div>
+        <template #footer>
+          <AspButton variant="ghost" @click="namedFocus = false">Cancel</AspButton>
+          <AspButton variant="primary" @click="namedFocus = false">Save</AspButton>
         </template>
       </AspModal>
     </Variant>

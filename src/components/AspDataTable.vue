@@ -79,6 +79,14 @@ const props = defineProps({
   // closed set is ignored. The enum is extended only by a design-of-record
   // amendment (§3.85 closed-allowlist reasoning applied to rows).
   rowState: { type: Function, default: null },
+  // fullRow(row, index) → boolean. A true row draws one cell across every
+  // column, filled by the `full-row` slot ({ row, index }), in place of its
+  // cells: a line that stands where a row stood (system_3 #12301, a removed
+  // transaction's "Removed: …" with its Restore). It keeps its place in the
+  // order like any row, carries rowAttrs, and is never interactive: no
+  // tabindex and no row-click, so its own controls are the only stops. In a
+  // card it spans the card.
+  fullRow: { type: Function, default: null },
 
   // --- Virtualization (crash-safety §3.25/§3.29, task #2779-A1) ---------------
   // Above `virtualizeThreshold` rows the <tbody> renders only a windowed slice
@@ -336,7 +344,7 @@ const computeYield = async () => {
   const overflow = el ? el.scrollWidth - el.clientWidth : 0
   if (overflow <= 1) return
   const cells =
-    el.querySelector('thead tr')?.children ?? el.querySelector('tbody tr.data-table__row')?.children
+    el.querySelector('thead tr')?.children ?? el.querySelector('tbody tr.data-table__row:not(.data-table__row--full)')?.children
   if (!cells) return
   const cols = []
   props.columns.forEach((col, i) => {
@@ -825,11 +833,12 @@ const isSelectCol = (col) => roles.value.select != null && col.key === roles.val
 const fromSelectCell = (event) =>
   roles.value.select != null &&
   !!event?.target?.closest?.('.data-table__td--select, .data-table__card-cell--select')
+const isFullRow = (row, index) => !!(props.fullRow && props.fullRow(row, index))
 const onRowClick = (row, index, event) => {
-  if (props.interactive && !fromSelectCell(event)) emit('row-click', row, index, event)
+  if (props.interactive && !isFullRow(row, index) && !fromSelectCell(event)) emit('row-click', row, index, event)
 }
 const onRowKeydown = (row, index, event) => {
-  if (fromSelectCell(event)) return
+  if (isFullRow(row, index) || fromSelectCell(event)) return
   if (props.interactive && (event.key === 'Enter' || event.key === ' ')) {
     event.preventDefault()
     emit('row-click', row, index, event)
@@ -971,47 +980,62 @@ const tableStyle = computed(() => {
               :key="keyFor(row, startIndex + i)"
               v-bind="rowAttrsFor(row, startIndex + i)"
               class="data-table__row"
-              :class="[{ 'data-table__row--interactive': interactive }, rowStateClass(row, startIndex + i)]"
-              :tabindex="interactive ? 0 : undefined"
+              :class="[
+                isFullRow(row, startIndex + i)
+                  ? 'data-table__row--full'
+                  : { 'data-table__row--interactive': interactive },
+                rowStateClass(row, startIndex + i),
+              ]"
+              :tabindex="interactive && !isFullRow(row, startIndex + i) ? 0 : undefined"
               :role="cardMode ? 'row' : undefined"
               :aria-rowindex="virtualize ? startIndex + i + 1 + headerRows : undefined"
               :data-row-index="startIndex + i"
               @click="onRowClick(row, startIndex + i, $event)"
               @keydown="onRowKeydown(row, startIndex + i, $event)"
             >
-              <template v-for="col in columns" :key="col.key">
-                <td
-                  v-if="!cardMode || !isEmptyCardSecondary(col, row, startIndex + i)"
-                  :class="cellClasses(col, row)"
-                  :style="cellStyle(col)"
-                  :title="(col.truncate || yields(col)) && !cardMode ? titleFor(col, row) : undefined"
-                  :role="cardMode ? 'cell' : undefined"
-                >
-                  <!-- A secondary cell in a card is a label-value pair; the label
-                       is the column label, since the header row is hidden. -->
-                  <template v-if="cardMode && cardRole(col) === 'secondary'">
-                    <span class="data-table__card-label">{{ col.label }}</span>
-                    <span class="data-table__card-value">
-                      <slot
-                        :name="`cell-${col.key}`"
-                        :row="row"
-                        :value="row[col.key]"
-                        :index="startIndex + i"
-                      >
-                        {{ row[col.key] }}
-                      </slot>
-                    </span>
-                  </template>
-                  <slot
-                    v-else
-                    :name="`cell-${col.key}`"
-                    :row="row"
-                    :value="row[col.key]"
-                    :index="startIndex + i"
+              <td
+                v-if="isFullRow(row, startIndex + i)"
+                :colspan="columns.length"
+                class="data-table__full-cell"
+                :role="cardMode ? 'cell' : undefined"
+              >
+                <slot name="full-row" :row="row" :index="startIndex + i" />
+              </td>
+              <template v-else>
+                <template v-for="col in columns" :key="col.key">
+                  <td
+                    v-if="!cardMode || !isEmptyCardSecondary(col, row, startIndex + i)"
+                    :class="cellClasses(col, row)"
+                    :style="cellStyle(col)"
+                    :title="(col.truncate || yields(col)) && !cardMode ? titleFor(col, row) : undefined"
+                    :role="cardMode ? 'cell' : undefined"
                   >
-                    {{ row[col.key] }}
-                  </slot>
-                </td>
+                    <!-- A secondary cell in a card is a label-value pair; the label
+                         is the column label, since the header row is hidden. -->
+                    <template v-if="cardMode && cardRole(col) === 'secondary'">
+                      <span class="data-table__card-label">{{ col.label }}</span>
+                      <span class="data-table__card-value">
+                        <slot
+                          :name="`cell-${col.key}`"
+                          :row="row"
+                          :value="row[col.key]"
+                          :index="startIndex + i"
+                        >
+                          {{ row[col.key] }}
+                        </slot>
+                      </span>
+                    </template>
+                    <slot
+                      v-else
+                      :name="`cell-${col.key}`"
+                      :row="row"
+                      :value="row[col.key]"
+                      :index="startIndex + i"
+                    >
+                      {{ row[col.key] }}
+                    </slot>
+                  </td>
+                </template>
               </template>
             </tr>
             <!-- Bottom spacer holds the height of the rows below the window. -->
@@ -1321,6 +1345,10 @@ const tableStyle = computed(() => {
   overflow: visible;
   text-overflow: clip;
   overflow-wrap: anywhere;
+}
+/* A full row's one cell spans the card (fullRow, system_3 #12301). */
+.data-table--cards td.data-table__full-cell {
+  grid-column: 1 / -1;
 }
 .data-table--cards td.data-table__card-cell--identity {
   grid-column: 1 / -1;

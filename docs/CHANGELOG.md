@@ -6,6 +6,14 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspDataTable: a full row, one cell across every column** (system_3
+  #12301, its ruling 8: "From 640px it is one table row across all
+  columns"). A new `fullRow(row, index)` prop names the rows that draw one
+  cell spanning every column, filled by the new `full-row` slot, in place of
+  their cells. Such a row keeps its place in the order and its `rowAttrs`,
+  and is never interactive: no tab stop, no `row-click`, no Enter or Space,
+  so only the controls in its slot act. In a card the cell spans the card.
+  Tables that do not pass `fullRow` render as before.
 - **AspModal: focus opens on the panel, and a consumer can name the target**
   (system_3 #12335, design's ruling in the task, from the #11498 invoicing
   review, finding W2-12). Until now every dialog put focus on its ✕, the first

@@ -7,7 +7,8 @@
 // the muted/brand tokens for the ink-inherit assertions. It also renders the
 // destructive text button (at rest, disabled, and on an AspCard) with reference
 // spans for its label/fill pair (§3.108, #7969), and the primary text button
-// (id="text") doubles as the primary-hover contrast fixture (#9237).
+// (id="text") doubles as the primary-hover contrast fixture (#9237). A ghost on
+// the page and on an AspCard, and a secondary, are the hover fixture for #13188.
 import { createApp, h } from 'vue'
 
 import '../../../build/tokens.css'
@@ -86,6 +87,32 @@ createApp({
         // (the old --brand-primary-hover/-900, white-on-#e07800 at 3.06:1).
         h('span', { id: 'ref-primary-600', style: 'background: var(--brand-primary-600)' }, 'ref'),
         h('span', { id: 'ref-primary-hover-old', style: 'background: var(--brand-primary-hover)' }, 'ref'),
+        // --- ghost and secondary hover (#13188, design c83904) ----------------
+        // A ghost on the page and a ghost on the always-dark AspCard: its ink
+        // follows whichever surface it lands on, so its hover is read on both.
+        // The page section paints the page's own ground and ink, so the
+        // composite is the one a page renders.
+        h(
+          'section',
+          {
+            id: 'ghost',
+            style: 'margin:8px; padding:8px; background: var(--surface-page); color: var(--text-body)',
+          },
+          [
+            h(AspButton, { variant: 'ghost' }, () => 'Draw an icon'),
+            h('span', { id: 'secondary' }, [
+              h(AspButton, { variant: 'secondary' }, () => 'Cancel'),
+            ]),
+          ],
+        ),
+        h(AspCard, { id: 'ghost-card', style: 'margin:8px' }, () => [
+          h(AspButton, { variant: 'ghost' }, () => 'Remove'),
+        ]),
+        // The wash the ghost hover must paint, and the old pair it replaced
+        // (--text-body over --brand-primary-alpha), for the must-fail control.
+        h('span', { id: 'ref-primary-wash', style: 'background: var(--brand-primary-wash)' }, 'ref'),
+        h('span', { id: 'ref-primary-alpha', style: 'background: var(--brand-primary-alpha)' }, 'ref'),
+        h('span', { id: 'ref-text-body', style: 'color: var(--text-body)' }, 'ref'),
       ])
   },
 }).mount('#app')

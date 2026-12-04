@@ -27,6 +27,10 @@
         "value": "#ffb30082",
         "comment": "Amber at 51% alpha"
       },
+      "primary-wash": {
+        "value": "#ffb3001f",
+        "comment": "Amber at 12% alpha: the hover ground of a ghost AspButton, whose label keeps its resting ink. 12% is the strongest wash under which that ink still clears 4.5:1 on the light page (4.55:1); at 16% it falls to 4.47:1. Under --text-body the 51% --brand-primary-alpha read 2.60:1 on the light theme's dark card. Task-#13188, design ruling c83904."
+      },
       "primary-hover": {
         "value": "#e07800",
         "comment": "Deeper orange for hover"

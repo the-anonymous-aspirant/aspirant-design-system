@@ -316,3 +316,85 @@ for (const theme of ['light', 'dark']) {
     })
   })
 }
+
+// AspButton ghost and secondary hover (#13188, design ruling c83904): a hover
+// may change a button's ground, but its ink stays the ink that already passes
+// on that surface. The ghost hover used to swap in --text-body over the 51%
+// --brand-primary-alpha: 2.60:1 on the light theme's dark card, 3.43:1 on the
+// dark one and 3.83:1 on the dark page. It now keeps the resting ink (which
+// follows the surface, #2419) over --brand-primary-wash, amber at 12%. The
+// secondary hover keeps --text-body and moves only its border.
+//
+// The resting ghost ink is a color-mix(), which Chromium serialises as
+// color(srgb r g b) in 0..1, so the parser below reads both that and rgb().
+const parseColour = (s) => {
+  const m = s.match(/^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.]+))?\)$/)
+  if (m) {
+    return {
+      c: [+m[1] * 255, +m[2] * 255, +m[3] * 255],
+      a: m[4] === undefined ? 1 : +m[4],
+    }
+  }
+  return rgb(s)
+}
+// A translucent ground painted over an opaque surface (sRGB, as browsers do).
+const over = (top, under) => top.c.map((v, i) => top.a * v + (1 - top.a) * under[i])
+
+const surfaces = [
+  { name: 'page', button: '#ghost > button', surface: 'ghost' },
+  { name: 'dark card', button: '#ghost-card button', surface: 'ghost-card' },
+]
+
+for (const theme of ['light', 'dark']) {
+  test.describe(`ghost and secondary hover (${theme})`, () => {
+    test.beforeEach(async ({ page }) => {
+      const q = theme === 'dark' ? '?theme=dark' : ''
+      await page.goto(`/tests/e2e/fixtures/button.html${q}`, { waitUntil: 'networkidle' })
+    })
+
+    for (const s of surfaces) {
+      test(`ghost on the ${s.name}: hover keeps the resting ink and paints --brand-primary-wash`, async ({
+        page,
+      }) => {
+        const btn = page.locator(s.button)
+        const restFg = await btn.evaluate((el) => getComputedStyle(el).color)
+        await btn.hover()
+        await page.waitForTimeout(250)
+        const p = await paint(btn)
+        expect(p.fg).toBe(restFg)
+        expect(p.bg).toBe(await refBg(page, 'ref-primary-wash'))
+      })
+
+      test(`ghost on the ${s.name}: the hovered label measures ≥ 4.5:1`, async ({ page }) => {
+        const btn = page.locator(s.button)
+        await btn.hover()
+        await page.waitForTimeout(250)
+        const p = await paint(btn)
+        const under = rgb(await refBg(page, s.surface))
+        expect(under.a, `${s.surface} must be opaque`).toBe(1)
+        const ground = over(parseColour(p.bg), under.c)
+        const r = ratio(parseColour(p.fg).c, ground)
+        expect(r, `hover ${p.fg} on ${p.bg} over ${s.surface}`).toBeGreaterThanOrEqual(4.5)
+      })
+    }
+
+    test('secondary: hover keeps the resting ink', async ({ page }) => {
+      const btn = page.locator('#secondary button')
+      const restFg = await btn.evaluate((el) => getComputedStyle(el).color)
+      await btn.hover()
+      await page.waitForTimeout(250)
+      expect(await btn.evaluate((el) => getComputedStyle(el).color)).toBe(restFg)
+    })
+
+    // Must-fail control: the old pair, read from the tokens, is under the
+    // floor on the dark card, so the measurement above can see the defect.
+    test('control: --text-body over the old 51% wash on the dark card reads < 4.5:1', async ({
+      page,
+    }) => {
+      const card = rgb(await refBg(page, 'ghost-card'))
+      const oldGround = over(rgb(await refBg(page, 'ref-primary-alpha')), card.c)
+      const ink = await page.locator('#ref-text-body').evaluate((el) => getComputedStyle(el).color)
+      expect(ratio(rgb(ink).c, oldGround)).toBeLessThan(4.5)
+    })
+  })
+}

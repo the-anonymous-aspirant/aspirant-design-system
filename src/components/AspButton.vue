@@ -228,9 +228,12 @@ const onClick = (event) => {
   color: var(--text-body);
   border-color: var(--border-subtle);
 }
+/* Hover moves the border only. The label keeps --text-body on
+   --surface-elevated (9.55:1 light, 9.57:1 dark). It used to swap to
+   --brand-primary-hover, which reads 2.91:1 on the light surface.
+   Task-#13188, design ruling c83904. */
 .btn--secondary:hover:not(:disabled) {
   border-color: var(--brand-primary);
-  color: var(--brand-primary-hover);
 }
 
 .btn--ghost {
@@ -248,9 +251,13 @@ const onClick = (event) => {
   color: color-mix(in srgb, var(--brand-primary-800) 40%, currentColor);
   border-color: transparent;
 }
+/* Hover changes only the ground. The label keeps the resting ink above, which
+   follows the surface; a fixed --text-body over the 51% --brand-primary-alpha
+   read 2.60:1 on the light theme's dark card and 3.83:1 on the dark page.
+   The 12% wash keeps that ink at 4.55:1 or more on the light page, the dark
+   page and the dark card in both themes. Task-#13188, design ruling c83904. */
 .btn--ghost:hover:not(:disabled) {
-  background: var(--brand-primary-alpha);
-  color: var(--text-body);
+  background: var(--brand-primary-wash);
 }
 
 /* The label is TEXT on a filled surface, so the fill is the SOLID token, not

@@ -23,6 +23,7 @@ The palette follows a 60/30/10 rule: neutral surfaces dominate, brand accent car
 |---|---|---|
 | `--brand-primary` | `#ffb300` | Amber-gold primary — headings, CTAs, active states |
 | `--brand-primary-alpha` | `#ffb30082` | 51% opacity variant |
+| `--brand-primary-wash` | `#ffb3001f` | 12% opacity: a ghost button's hover ground (#13188) |
 | `--brand-primary-hover` | `#e07800` | Deeper orange hover |
 | `--brand-accent` | `#82b1ff` | Soft blue accent — links, hints |
 

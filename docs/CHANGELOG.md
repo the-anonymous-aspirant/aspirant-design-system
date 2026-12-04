@@ -6,6 +6,17 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspButton: ghost and secondary hover keep their resting ink** (system_3
+  #13188, design ruling c83904: "On hover a button's ground may change, but
+  its ink stays the ink that already passes on that surface"). A hovered ghost
+  button swapped its label to `--text-body` over the 51%
+  `--brand-primary-alpha`, which read 2.60:1 on the light theme's dark card,
+  3.43:1 on the dark one and 3.83:1 on the dark page. It now keeps its resting
+  ink, which follows the surface, over the new `--brand-primary-wash` (amber at
+  12%), at 4.55:1 or more on all four. A hovered secondary button keeps
+  `--text-body` and moves only its border to amber; its label used to turn
+  `--brand-primary-hover`, 2.91:1 on the light theme. `--brand-primary-alpha`
+  is unchanged for its other consumers.
 - **AspDataTable: a full row, one cell across every column** (system_3
   #12301, its ruling 8: "From 640px it is one table row across all
   columns"). A new `fullRow(row, index)` prop names the rows that draw one

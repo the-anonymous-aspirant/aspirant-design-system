@@ -6,6 +6,17 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspDataTable: an empty value sorts last in both directions** (system_3
+  #13370, design ack c84318: "A row that shows nothing in the sorted column
+  should never lead the list, in either direction"). The table's own sort
+  applied the direction to an empty value's place too, so a `null` led a
+  descending sort and an empty string, compared as text, led an ascending
+  one. Empty now means `null`, `undefined`, `''` or `[]`, the same rule the
+  card list uses to omit an empty secondary cell (§3.119), read from one
+  predicate. Such a row sorts last ascending and descending, and two empty
+  rows keep their incoming order. The direction orders only two filled
+  values; `0`, `false` and a whitespace-only string are values. A
+  `manualSort` table is unchanged.
 - **AspButton: ghost and secondary hover keep their resting ink** (system_3
   #13188, design ruling c83904: "On hover a button's ground may change, but
   its ink stays the ink that already passes on that surface"). A hovered ghost

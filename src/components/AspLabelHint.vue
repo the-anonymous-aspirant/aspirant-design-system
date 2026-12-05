@@ -10,7 +10,9 @@
 //   closed the tooltip at once (measured on all three, #10033).
 // - A tap toggles: a tap on a closed mark opens it, a second tap closes it;
 //   a tap elsewhere or Escape closes it (AspTooltip's focusout and Esc).
-//   Keyboard focus opens it, as before.
+//   Keyboard focus opens it, as before. The open hint stays while the mark
+//   holds focus, after the pointer leaves too (`press-shows`, system_3
+//   #12310): a click's hint used to close as soon as the mouse moved on.
 // - The visible mark is the #9927 circle, unchanged. Its hit area is larger:
 //   44px wide below 768px and 24px from 768px up, from 11px above the label
 //   row to the top of the control. It sits under every control (z-index 0
@@ -57,6 +59,7 @@ const onClick = (event) => {
   <AspTooltip
     :content="props.content"
     :tip-id="tipId"
+    press-shows
     style="display: inline-flex"
     @visible-change="open = $event"
   >

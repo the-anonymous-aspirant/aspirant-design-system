@@ -195,3 +195,70 @@ for (const [width, hitWidth] of [
     })
   })
 }
+
+// system_3 #12310 (design_agent c84400): the open hint stays while its mark
+// holds focus. A mouse moves on after a click, and that closed the hint while
+// the mark kept focus, so the next click only blurred it and showed nothing
+// (the 1440 test fails without the fix). The touch tests guard the tap path,
+// which was not broken: they pass without the fix too. Tap only there; a
+// mouse moved by Playwright stays where it was left, and after a tap Chromium
+// sends it back there with a mouseleave that a phone never fires.
+const mark = (page) => page.locator('#input-with-hint [data-asp-label-hint]')
+
+test.describe('a touch tap at 390', () => {
+  test.use({ viewport: { width: 390, height: 900 }, hasTouch: true, isMobile: true })
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/tests/e2e/fixtures/label-hint.html', { waitUntil: 'networkidle' })
+  })
+
+  test('opens the hint and it stays open to be read; a second tap closes it', async ({ page }) => {
+    const g = await geometry(page, 'input-with-hint', '.field__control')
+    await page.touchscreen.tap(g.centre[0], g.centre[1])
+    await page.waitForTimeout(1000)
+    await expect(page.getByRole('tooltip')).toBeVisible()
+    await expect(mark(page)).toHaveAttribute('aria-expanded', 'true')
+    expect(await focusedIsMark(page), 'the mark, not the field, has focus').toBe(true)
+
+    await page.touchscreen.tap(g.centre[0], g.centre[1])
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await expect(mark(page)).toHaveAttribute('aria-expanded', 'false')
+    expect(await isFocused(page, '#input-with-hint input')).toBe(false)
+  })
+
+  test('a tap on the hit area beside the mark opens it too, and a tap elsewhere closes it', async ({
+    page,
+  }) => {
+    const g = await geometry(page, 'input-with-hint', '.field__control')
+    // Off the 14px circle, inside the 44px area.
+    await page.touchscreen.tap(g.centre[0] + 15, g.centre[1])
+    await page.waitForTimeout(1000)
+    await expect(page.getByRole('tooltip')).toBeVisible()
+    await page.touchscreen.tap(5, 880)
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+  })
+})
+
+test.describe('a mouse click at 1440', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/tests/e2e/fixtures/label-hint.html', { waitUntil: 'networkidle' })
+  })
+
+  test('a click opens the hint, moving away leaves it open, and a second click closes it', async ({
+    page,
+  }) => {
+    const g = await geometry(page, 'input-with-hint', '.field__control')
+    await page.mouse.click(g.centre[0], g.centre[1])
+    await expect(page.getByRole('tooltip')).toBeVisible()
+    // Away from the mark and its hit area, onto blank page.
+    await page.mouse.move(1300, 850, { steps: 5 })
+    await page.waitForTimeout(500)
+    await expect(page.getByRole('tooltip')).toBeVisible()
+    await expect(mark(page)).toHaveAttribute('aria-expanded', 'true')
+
+    await page.mouse.click(g.centre[0], g.centre[1])
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await expect(mark(page)).toHaveAttribute('aria-expanded', 'false')
+  })
+})

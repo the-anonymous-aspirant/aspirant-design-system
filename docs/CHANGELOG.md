@@ -6,6 +6,19 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspTooltip: a chip that focus asked for stays when the pointer leaves**
+  (system_3 #12310, design ruling c84400: content shown on focus stays while
+  its trigger lasts, WCAG 1.4.13). The chip closed on `mouseleave` even while
+  its trigger kept focus. A label hint's "?" clicked with the mouse lost its
+  hint as soon as the mouse moved on, and the next click on the still-focused
+  mark only blurred it and showed nothing. A trigger reached with Tab lost
+  its chip when the mouse crossed it. Now `mouseleave` leaves an open chip
+  up while the trigger holds keyboard focus (`:focus-visible`), or while it
+  holds the focus of a press on a trigger with the new `pressShows` prop.
+  `AspLabelHint` sets `pressShows`. A mouse press on any other trigger asks
+  for its action, not the tip, so its chip still goes on `mouseleave`.
+  Focusout and Escape close the chip as before.
+
 - **AspDataTable: an empty value sorts last in both directions** (system_3
   #13370, design ack c84318: "A row that shows nothing in the sorted column
   should never lead the list, in either direction"). The table's own sort
@@ -17,6 +30,7 @@ newest first. Each entry names the design ruling it implements.
   rows keep their incoming order. The direction orders only two filled
   values; `0`, `false` and a whitespace-only string are values. A
   `manualSort` table is unchanged.
+
 - **AspButton: ghost and secondary hover keep their resting ink** (system_3
   #13188, design ruling c83904: "On hover a button's ground may change, but
   its ink stays the ink that already passes on that surface"). A hovered ghost

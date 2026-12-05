@@ -668,7 +668,13 @@ stylesheet.
 
 Props: `content`, `position` (`top` | `right` | `bottom` | `left`, flips to the opposite side
 when there is no room, then slides along the cross axis to stay on screen), `openDelay`,
-`disabled`. Slot `content` overrides the `content` prop for rich bodies.
+`disabled`, `tipId`, `pressShows`. Slot `content` overrides the `content` prop for rich bodies.
+
+Leaving with the pointer closes a chip that hover opened. A chip that focus asked for stays
+until focusout or Escape (system_3 #12310, design c84400; WCAG 1.4.13, persistent). That
+covers keyboard focus (`:focus-visible`) on any trigger, and the focus of a press on a trigger
+with `pressShows`. `AspLabelHint` sets it, because a press on its "?" means "show me". A press
+on any other trigger asks for that trigger's action, so its chip goes when the pointer leaves.
 
 The open delay is **hover-only**. A pointer crossing a row of icons on its way somewhere else
 should not fire a chip under each one, but a deliberate Tab is not an accidental traverse, and

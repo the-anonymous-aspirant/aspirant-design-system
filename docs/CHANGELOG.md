@@ -6,6 +6,16 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **New token `--feedback-warning-text-on-dark`** (system_3 #13540, design
+  ack c85037, §3.108). This is warning text on a dark setter: the
+  always-dark `--surface-card` and `AspModal`'s panel. It is the 4.5:1 text
+  sibling of the `--feedback-warning-on-dark` mark fill, as
+  `--feedback-error-text-on-dark` is for error. It uses that mark's value,
+  so no colour is new: `#ffb75f`, 5.83:1 on `#424242` and 8.33:1 on
+  `#2a2a2a`. `--feedback-warning-text` is meant for the tinted `-bg`, and on
+  the light theme's card it reads 1.14:1. Its first consumer is
+  aspirant-client's draft invoice "Needed to issue" lines.
+
 - **AspTooltip: a chip that focus asked for stays when the pointer leaves**
   (system_3 #12310, design ruling c84400: content shown on focus stays while
   its trigger lasts, WCAG 1.4.13). The chip closed on `mouseleave` even while

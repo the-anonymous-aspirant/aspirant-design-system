@@ -139,6 +139,12 @@ export const feedbackTextOnCard = () => [
   h(DS.AspCard, { 'data-surface': 'card-feedback-error-text' }, () => [
     h('p', { style: { color: 'var(--feedback-error-text-on-dark)', margin: 0 } }, 'error text on card'),
   ]),
+  // Its warning sibling (system_3 #13540, design ack c85037), on the same
+  // setter. The mark token --feedback-warning-on-dark has the same value today;
+  // this row holds the TEXT token to 4.5 whatever the mark later does.
+  h(DS.AspCard, { 'data-surface': 'card-feedback-warning-text' }, () => [
+    h('p', { style: { color: 'var(--feedback-warning-text-on-dark)', margin: 0 } }, 'warning text on card'),
+  ]),
 ]
 
 /**

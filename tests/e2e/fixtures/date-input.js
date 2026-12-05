@@ -35,6 +35,8 @@ const values = reactive({
   'card-filled': '2026-12-20',
   modal: '',
   bad: '',
+  'strip-one': '',
+  'strip-two': '',
 })
 
 const field = (id, props = {}) =>
@@ -54,9 +56,19 @@ const field = (id, props = {}) =>
     h('output', { 'data-value': id }, String(values[id])),
   ])
 
+// ?strip=1 (system_3 #13541): two hinted date fields side by side, as a
+// two-column form lays them out at 390. One label fits on one line, the other
+// wraps to two, so the mark sits over the control's right end at both heights.
+const stripFields = () =>
+  h('form', { novalidate: true, style: 'padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:390px;box-sizing:border-box' }, [
+    field('strip-one', { label: 'Work from', labelHint: 'The first day of the work.' }),
+    field('strip-two', { label: 'The last day of the work (optional)', labelHint: 'Leave empty for one day.' }),
+  ])
+
 createApp({
   setup() {
     const text = reactive({ v: 'abc' })
+    if (q.get('strip') === '1') return stripFields
     return () =>
       h('form', { novalidate: true, style: 'padding:24px;display:flex;flex-direction:column;gap:16px' }, [
         h('div', { class: 'probe', id: 'text', style: 'max-width: 360px' }, [

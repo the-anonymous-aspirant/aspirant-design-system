@@ -6,6 +6,17 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspDateInput: a tap or click anywhere inside the drawn field focuses it**
+  (system_3 #13541, design rulings c84997, c85084 and c85122). The control's
+  12px side padding moves onto the `<input>`, so the input's box fills the
+  bordered control. Before, a click 4px inside either edge focused nothing,
+  and a tap there could open the label's "?" hint beside it. The drawn box,
+  its height and the text's place do not change. One tie stays, by design:
+  on Chromium, a tap on the top row (2px in) under the mark can still go to
+  the mark, through Chromium's tap adjustment; 4px in always focuses the
+  field. `date-input-strip.spec.js` and its WebKit twin pin that tie by place
+  and size.
+
 - **New token `--feedback-warning-text-on-dark`** (system_3 #13540, design
   ack c85037, §3.108). This is warning text on a dark setter: the
   always-dark `--surface-card` and `AspModal`'s panel. It is the 4.5:1 text

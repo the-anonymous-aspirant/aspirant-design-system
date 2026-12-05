@@ -256,7 +256,11 @@ defineExpose({
   align-items: center;
   gap: var(--space-2xs);
   height: var(--asp-input-height);
-  padding: 0 var(--space-sm);
+  /* No padding of its own: the input carries the inset (below), so its box
+     fills the control and a tap or click anywhere inside the border lands on
+     it (system_3 #13541, design c84997). The one departure from AspInput's
+     shell; the drawn box and the text's place are the same. */
+  padding: 0;
   background: var(--surface-elevated);
   border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
@@ -280,7 +284,7 @@ defineExpose({
   flex: 1 1 auto;
   min-width: 0;
   height: 100%;
-  padding: 0;
+  padding: 0 var(--space-sm);
   border: none;
   background: transparent;
   color: var(--text-body);

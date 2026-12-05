@@ -54,6 +54,13 @@ const props = defineProps({
    * (AspLabelHint, system_3 #10033). Generated when not given.
    */
   tipId: { type: String, default: '' },
+  /**
+   * A pointer press on the trigger asks for the tip (AspLabelHint's "?",
+   * system_3 #12310). The chip then stays while the press's focus does, as
+   * keyboard focus already keeps it; see `onMouseleave`. Off, a press asks for
+   * the trigger's own action and the chip goes when the pointer leaves.
+   */
+  pressShows: { type: Boolean, default: false },
 })
 
 /** Emitted with the new state whenever the chip opens or closes. */
@@ -170,6 +177,32 @@ const hide = () => {
 
 const slotHasContent = () => Boolean(slots.content)
 
+// Whether the focus inside the trigger asked for the tip (system_3 #12310,
+// design_agent c84400): keyboard focus on any trigger, or a press on a
+// `pressShows` trigger. A chip shown on that focus stays while it lasts
+// (WCAG 1.4.13, persistent), until focusout or Escape.
+const focusAskedForTip = () => {
+  const focused = document.activeElement
+  if (!focused || !anchor.value?.contains(focused)) return false
+  if (props.pressShows) return true
+  try {
+    return focused.matches(':focus-visible')
+  } catch {
+    return false
+  }
+}
+
+// The pointer leaving closes a chip that hover opened. It does not close one
+// that focus asked for. A mouse moves on after a click, so a hint opened by a
+// click closed as soon as it did, with its mark still focused, and the next
+// click only blurred it (#12310). A Tab user's chip closed when the mouse
+// crossed the trigger.
+// Only a chip already up is kept: after Escape, a hover's pending open is
+// still cancelled when the pointer leaves.
+const onMouseleave = () => {
+  if (!(visible.value && focusAskedForTip())) hide()
+}
+
 const onKeydown = (event) => {
   // Esc dismisses a focus-triggered tooltip without moving focus away, per APG.
   if (event.key === 'Escape' && visible.value) {
@@ -222,7 +255,7 @@ watch(
     class="asp-tooltip-anchor"
     :aria-describedby="visible ? uid : undefined"
     @mouseenter="show()"
-    @mouseleave="hide"
+    @mouseleave="onMouseleave"
     @focusin="show({ immediate: true })"
     @focusout="hide"
     @keydown="onKeydown"

@@ -109,6 +109,51 @@ test('Escape dismisses the chip without moving focus', async ({ page }) => {
   await expect(page.locator('#trig-default')).toBeFocused()
 })
 
+// --- system_3 #12310: the pointer leaving, by the focus the trigger holds ------
+// (design_agent c84400). A chip that focus asked for stays while the pointer
+// leaves: keyboard focus on any trigger, or a press on a `pressShows` one (the
+// label hint, tested in label-hint-hit-area.spec.js). A mouse press on any
+// other trigger asks for its action, not the tip: the chip goes on leave.
+
+test('a mouse click on a plain trigger, then leaving it, closes the chip as before', async ({
+  page,
+}) => {
+  await open(page, 'light')
+  await page.locator('#trig-default').click()
+  await expect(chip(page)).toBeVisible()
+  await expect(page.locator('#trig-default')).toBeFocused()
+  await page.locator('#after').hover()
+  await expect(chip(page)).toHaveCount(0)
+  // Focus did not move: it is the leave that closed it.
+  await expect(page.locator('#trig-default')).toBeFocused()
+})
+
+test('Tab to a trigger, hover it and leave: the chip stays until Tab moves on, or Escape', async ({
+  page,
+}) => {
+  await open(page, 'light')
+  await page.locator('#before').focus()
+  await page.keyboard.press('Tab')
+  await expect(page.locator('#trig-default')).toBeFocused()
+  await expect(chip(page)).toBeVisible()
+  await page.locator('#trig-default').hover()
+  await page.locator('#after').hover()
+  await page.waitForTimeout(300)
+  await expect(chip(page)).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(chip(page)).toHaveCount(0)
+
+  await page.keyboard.press('Shift+Tab')
+  await expect(page.locator('#trig-default')).toBeFocused()
+  await expect(chip(page)).toBeVisible()
+  await page.locator('#trig-default').hover()
+  await page.locator('#after').hover()
+  await page.waitForTimeout(300)
+  await expect(chip(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(chip(page)).toHaveCount(0)
+})
+
 // --- defect 2: edge flip and viewport containment -----------------------------
 
 test('a left-positioned chip with no room flips to the right of its trigger', async ({ page }) => {

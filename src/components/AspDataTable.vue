@@ -144,15 +144,21 @@ const onSort = (col) => {
   applySort(col.key, dir)
 }
 
-// Numeric-aware comparator; nulls / undefined sort last regardless of direction.
-const compare = (a, b) => {
-  if (a == null && b == null) return 0
-  if (a == null) return 1
-  if (b == null) return -1
+// A value that leaves its cell empty (§3.119): the sort and the card's
+// omitted secondary cell read the same rule.
+const isEmptyValue = (v) => v == null || v === '' || (Array.isArray(v) && v.length === 0)
+
+// Numeric-aware comparator. `factor` (1 ascending, -1 descending) orders two
+// values only: an empty value sorts last in either direction (system_3
+// #13370), so it returns before the direction is applied.
+const compare = (a, b, factor) => {
+  const ea = isEmptyValue(a)
+  const eb = isEmptyValue(b)
+  if (ea || eb) return ea === eb ? 0 : ea ? 1 : -1
   const na = typeof a === 'number' ? a : Number(a)
   const nb = typeof b === 'number' ? b : Number(b)
-  if (!Number.isNaN(na) && !Number.isNaN(nb) && a !== '' && b !== '') return na - nb
-  return String(a).localeCompare(String(b))
+  if (!Number.isNaN(na) && !Number.isNaN(nb)) return (na - nb) * factor
+  return String(a).localeCompare(String(b)) * factor
 }
 
 const displayRows = computed(() => {
@@ -160,7 +166,7 @@ const displayRows = computed(() => {
   const key = curSortBy.value
   const factor = curSortDir.value === 'desc' ? -1 : 1
   // Copy before sort — never mutate the incoming prop array.
-  return [...props.rows].sort((r1, r2) => compare(r1[key], r2[key]) * factor)
+  return [...props.rows].sort((r1, r2) => compare(r1[key], r2[key], factor))
 })
 
 // --- Column roles and card mode (§3.119, #9133) ------------------------------
@@ -211,8 +217,7 @@ const isEmptyCardSecondary = (col, row, index) => {
   if (cardRole(col) !== 'secondary') return false
   const slot = slots[`cell-${col.key}`]
   if (slot && !rendersNothing(slot({ row, value: row[col.key], index }))) return false
-  const v = row[col.key]
-  return v == null || v === '' || (Array.isArray(v) && v.length === 0)
+  return isEmptyValue(row[col.key])
 }
 
 // The switch is measured on the table's own wrapper, not the viewport, so a

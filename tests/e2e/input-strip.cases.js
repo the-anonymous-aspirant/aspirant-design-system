@@ -27,15 +27,15 @@ import { expect, test } from '@playwright/test'
 const ZERO = { 'strip-one': 0, 'strip-two': 0, 'strip-three': 0, 'strip-plain': 0, 'strip-search': 0 }
 const TIE_TOP = { chromium: { ...ZERO, 'strip-one': 12, 'strip-two': 18, 'strip-three': 18 }, webkit: ZERO }
 const TIE_END = { chromium: { ...ZERO, 'strip-two': 5, 'strip-three': 5 }, webkit: ZERO }
-// A known defect, not a tie (design c85211; system_3 #13553 owns it). On
-// Chromium, strip-two's tap 6px in from the left edge and 30px below the top
-// goes to strip-three's mark in the row below: Chromium's tap adjustment hands
-// it to the neighbouring field's "?", though the point hit-tests to
-// strip-two's input (#13547's point-probe-strip-two.log: 9 of 9 taps at dy 29
-// to 31). Pinned by place, count 1, and the spec asserts that exact outcome:
-// focusing nothing, or focusing strip-two, fails too. When #13553's fix
-// lands, the expected outcome becomes "focuses strip-two's input" and this
-// entry goes.
+// A known defect, not a tie (design c85211). On Chromium, strip-two's tap 6px
+// in from the left edge and 30px below the top goes to strip-three's mark in
+// the row below: Chromium's tap adjustment hands it to the neighbouring
+// field's "?", though the point hit-tests to strip-two's input (#13547's
+// point-probe-strip-two.log: 9 of 9 taps at dy 29 to 31). system_3 #13553
+// closed without a fix (c85357, design c85360): no app form uses this stacked
+// layout, and cutting the mark's reach costs every mark. Pinned by place,
+// count 1, and the spec asserts that exact outcome: focusing nothing, or
+// focusing strip-two, fails too, so a layout change that moves it fails here.
 const CROSS_FIELD = { chromium: { 'strip-two': { dx: 6, dy: 30, to: 'strip-three' } }, webkit: {} }
 const MARK_REACH = 22
 const TAP_GAP = 450

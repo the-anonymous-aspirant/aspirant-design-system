@@ -6,6 +6,22 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspInput: the input fills its control, so a tap or click inside the
+  field focuses it** (system_3 #13547, design c85132, c85185 and c85211, on
+  c84997: a label hint's hit area never overlaps a field's control). The
+  control's padding took a 13px strip on each side, 33px beside the search
+  icon. A click there focused nothing, and a tap at 390 could open the
+  label's "?" hint. The padding moves onto the input, and the search icon is
+  drawn over the input's start padding with `pointer-events: none`, so the
+  pointer reaches the input through it. The drawn box, its height and the
+  text's place are unchanged. One tie stays on Chromium, through its tap
+  adjustment (as AspDateInput's, #13541): the row 2px below the top under the
+  mark, and the row 6px below it within 10px of the right edge where the mark
+  sits over the control's end. It is pinned by place and exact count. One
+  known defect is pinned apart: in the fixture's form, a tap near the bottom
+  of one field can go to the "?" of the field below it. system_3 #13553
+  closed without a fix (design c85360), so the case stays pinned as it is.
+
 - **AspDateInput: a tap or click anywhere inside the drawn field focuses it**
   (system_3 #13541, design rulings c84997, c85084 and c85122). The control's
   12px side padding moves onto the `<input>`, so the input's box fills the

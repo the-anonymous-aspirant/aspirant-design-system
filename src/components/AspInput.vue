@@ -197,11 +197,15 @@ defineExpose({
 }
 
 .field__control {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-2xs);
   height: var(--asp-input-height);
-  padding: 0 var(--space-sm);
+  /* No padding of its own: the input carries the inset (below), so its box
+     fills the control and a tap or click anywhere inside the border lands on
+     it (system_3 #13547, design c85132, as AspDateInput's #13541). */
+  padding: 0;
   background: var(--surface-elevated);
   /*
    * The rest boundary is what identifies these as operable controls, so it
@@ -246,13 +250,21 @@ defineExpose({
 .field__icon {
   color: var(--text-muted);
   flex: none;
+  /* Drawn over the search input's start padding, where it always sat, and
+     out of the pointer's way, so a tap on the glyph lands on the input
+     (#13547, design c85132). */
+  position: absolute;
+  inset-inline-start: var(--space-sm);
+  inset-block: 0;
+  margin-block: auto;
+  pointer-events: none;
 }
 
 .field__input {
   flex: 1 1 auto;
   min-width: 0;
   height: 100%;
-  padding: 0;
+  padding: 0 var(--space-sm);
   border: none;
   background: transparent;
   color: var(--text-body);
@@ -284,6 +296,12 @@ defineExpose({
 
 /* Suppress the WebKit search decorations so the leading AspIcon is the only
    affordance and the control keeps its 34px box. */
+.field__control--search .field__input {
+  /* The icon's inset, its width (the size AspIcon gives `sm`) and the gap the
+     flex row gave it before #13547. */
+  padding-inline-start: calc(var(--space-sm) + var(--icon-size-sm, 1rem) + var(--space-2xs));
+}
+
 .field__input[type='search']::-webkit-search-decoration,
 .field__input[type='search']::-webkit-search-cancel-button {
   appearance: none;

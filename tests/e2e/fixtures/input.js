@@ -6,13 +6,44 @@
 // because the exposure is the thing under test. Without it, `ref` yields the
 // component instance, `.focus` is undefined, and the affordance degrades
 // silently — no error, no failing assertion, just a caret that never arrives.
-import { createApp, h, onMounted, ref } from 'vue'
+import { createApp, h, onMounted, reactive, ref } from 'vue'
 
 import '../../../build/tokens.css'
 import { AspInput } from '../../../src/index.js'
 
+// ?strip=1 (system_3 #13547): the kinds of field as a two-column form, for
+// input-strip.spec.js. Hinted fields whose labels take one line, two and three
+// (the last two with the mark over the control's end), one with no hint, and
+// a search field.
+const strip = reactive({ 'strip-one': '', 'strip-two': '', 'strip-three': '', 'strip-plain': '', 'strip-search': '' })
+const stripField = (id, props) =>
+  h('div', { id }, [
+    h(AspInput, { ...props, modelValue: strip[id], 'onUpdate:modelValue': (v) => (strip[id] = v) }),
+  ])
+const stripFields = () =>
+  h(
+    'form',
+    {
+      novalidate: true,
+      style:
+        'padding:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;max-width:390px;box-sizing:border-box',
+    },
+    [
+      stripField('strip-one', { label: 'Prefix', labelHint: 'Put before every number.' }),
+      stripField('strip-two', { label: 'Account holder (optional)', labelHint: 'As the bank prints it.' }),
+      stripField('strip-three', { label: 'The name on the bank account (optional)', labelHint: 'As the bank prints it.' }),
+      // Nothing beside the three-line label: its mark's hit area reaches past
+      // the column gap, and a control there would take part of the measure.
+      h('div', { 'aria-hidden': 'true' }),
+      stripField('strip-plain', { label: 'Reference' }),
+      stripField('strip-search', { type: 'search', label: 'Search', placeholder: 'Client' }),
+    ]
+  )
+
 createApp({
   setup() {
+    if (new URLSearchParams(location.search).get('strip') === '1') return stripFields
+
     const value = ref('existing name')
     const field = ref(null)
     const elTag = ref('(unmounted)')

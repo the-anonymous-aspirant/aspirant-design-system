@@ -6,6 +6,20 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspBarChart time axis: the day name goes on a second line under the
+  clock** (system_3 #13007, design c86134 and c86114 clause 2; §3.19). A 30h
+  window opening at 13:00 drew `Sun 18:00Mon 00:00` on the 6h rung, and even
+  apart a one-line `Mon 00:00` (65px) cleared a bare `06:00` by 4-5px, under
+  the 12px gutter. In the middle band (over 6h, up to 72h) a day-named tick
+  is now the two-line label `['00:00', 'Mon']`, so every clock line is the
+  bare form the budget is priced on, and no rung is lost. On the 24h rung every
+  tick reads as the day alone (`Mon · Tue · Wed`). The time-mode end
+  reservation is re-derived from the widest end line, the date band's
+  `30 May` (43px): `TIME_AXIS_END_PADDING` is `{ left: 0, right: 22 }`, was
+  33, and `TIME_AXIS_WIDE_LABEL_WIDTH` is 43, was 65. A middle-band axis is
+  about one tick line (~14px) taller in its tick area, taken from the plot.
+  `selectTimeTicks` now returns an array for a two-line label.
+
 - **AspInput: the input fills its control, so a tap or click inside the
   field focuses it** (system_3 #13547, design c85132, c85185 and c85211, on
   c84997: a label hint's hit area never overlaps a field's control). The

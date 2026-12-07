@@ -29,9 +29,9 @@ const midnight = () => {
   return d.getTime()
 }
 
-/** `count` buckets of `step` ms starting at local midnight. */
-const series = (count, step) => {
-  const t0 = midnight()
+/** `count` buckets of `step` ms starting `offset` ms after local midnight. */
+const series = (count, step, offset = 0) => {
+  const t0 = midnight() + offset
   const timestamps = Array.from({ length: count }, (_, i) => t0 + i * step)
   return {
     timestamps,
@@ -51,6 +51,12 @@ const DAY24 = series(25, HOUR)
 const SIX_HOUR = series(13, HOUR / 2)
 // 29 six-hourly buckets = a 7-day span: the date band.
 const WEEK = series(29, 6 * HOUR)
+// 30 hourly buckets opening at 13:00 the day before: system_3's "Actions per
+// hour" window at the start that drew `Sun 18:00Mon 00:00` (#13007).
+const LATE30 = series(30, HOUR, -11 * HOUR)
+// 73 hourly buckets = a 72h span, the middle band's top edge, whose 24h rung
+// puts a midnight on every tick (#13007).
+const DAY72 = series(73, HOUR)
 
 // The category control's own labels. Short strings like the Performance page's
 // real "last 30 hours" axis, NOT the ISO stamps the time cases carry — feeding
@@ -72,6 +78,8 @@ const CASES = [
   { key: 'day24_narrow', width: 96, series: DAY24, surface: 'page' },
   { key: 'sixhour_340', width: 340, series: SIX_HOUR, surface: 'page' },
   { key: 'week_340', width: 340, series: WEEK, surface: 'page' },
+  { key: 'late30_340', width: 340, series: LATE30, surface: 'page' },
+  { key: 'day72_280', width: 280, series: DAY72, surface: 'page' },
   // The control: same data, same width, category mode. Criterion 3 — this must
   // stay exactly as it renders today, so the suite measures it rather than
   // trusting that the diff did not reach it.
@@ -143,13 +151,18 @@ const readAxis = (root) => {
 
   const labelled = []
   ticks.forEach((t, i) => {
-    const text = t.label == null ? '' : String(t.label)
+    // A middle-band day-named tick is two lines, `['00:00', 'Mon']` (#13007):
+    // `label` and `w` are line 1 (the clock), `day` and `w2` line 2.
+    const lines = Array.isArray(t.label) ? t.label.map(String) : [t.label == null ? '' : String(t.label)]
+    const text = lines[0]
     if (text === '') return
     labelled.push({
       index: i,
       label: text,
+      day: lines[1] ?? null,
       px: Math.round(scale.getPixelForTick(i)),
       w: Math.round(ctx.measureText(text).width),
+      w2: lines[1] == null ? 0 : Math.round(ctx.measureText(lines[1]).width),
     })
   })
   ctx.restore()

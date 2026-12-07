@@ -217,9 +217,9 @@ test.describe('§3.19: ticks land on calendar boundaries', () => {
     const interior = chosen.slice(1, -1)
     expect(interior.length).toBeGreaterThan(0)
     for (const { label } of interior) {
-      expect(label, `${label} is an arbitrary instant, not a wall-clock landmark`).toMatch(
-        /(^|\s)\d{2}:00$/
-      )
+      // A day-named tick is `[clock, day]` (#13007); its clock is line 1.
+      const clock = Array.isArray(label) ? label[0] : label
+      expect(clock, `${clock} is an arbitrary instant, not a wall-clock landmark`).toMatch(/^\d{2}:00$/)
     }
   })
 
@@ -327,19 +327,56 @@ test.describe('§3.19: format follows the span, in three bands', () => {
     )
     expect(chosen.length).toBeGreaterThan(2)
 
-    const named = chosen.filter((c) => /^[A-Z][a-z]{2} /.test(c.label))
-    const bare = chosen.filter((c) => /^\d{2}:\d{2}$/.test(c.label))
+    // A day-named tick is two lines, `[clock, day]`: the day sits under the
+    // clock (#13007, design ruling c86134).
+    const named = chosen.filter((c) => Array.isArray(c.label))
+    const bare = chosen.filter((c) => typeof c.label === 'string' && /^\d{2}:\d{2}$/.test(c.label))
     expect(named.length + bare.length).toBe(chosen.length)
 
     // Exactly the two midnights in a 24h window opening at midnight.
     expect(named.map((c) => c.label)).toEqual([
-      expect.stringMatching(/^[A-Z][a-z]{2} 00:00$/),
-      expect.stringMatching(/^[A-Z][a-z]{2} 00:00$/),
+      ['00:00', expect.stringMatching(/^[A-Z][a-z]{2}$/)],
+      ['00:00', expect.stringMatching(/^[A-Z][a-z]{2}$/)],
     ])
     expect(named[0].index).toBe(0)
     expect(named[1].index).toBe(24)
     // And the day actually advanced between them, rather than repeating.
-    expect(named[0].label).not.toBe(named[1].label)
+    expect(named[0].label[1]).not.toBe(named[1].label[1])
+  })
+
+  test('a first tick just before a midnight keeps its day, on a second line', () => {
+    // #13007: the served "Actions per hour" axis, a 30h window opening at 13:00
+    // on the 6h rung, drew `Sun 18:00Mon 00:00`: the 18:00 is its day's first
+    // tick and the next tick is a midnight, so both took the one-line wide form
+    // side by side. With the day on its own line both keep it, and the clock
+    // line is bare on every tick (design ruling c86134).
+    const slot = measure7('00:00') + 12
+    const chosen = pick(
+      selectTimeTicks({ timestamps: hourly(30, 13), plotWidth: 5 * slot, measureLabel: measure7 })
+    )
+    const day = (h) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(at(h)).getDay()]
+    expect(chosen.map((c) => c.label)).toEqual([
+      ['18:00', day(13)],
+      ['00:00', day(24)],
+      '06:00',
+      '12:00',
+      '18:00',
+    ])
+    expect(chosen.map((c) => c.index)).toEqual([5, 11, 17, 23, 29])
+  })
+
+  test('the middle band names only the day on the 24h rung', () => {
+    // Every tick on the day rung is a midnight, so under the repetition rule
+    // every one was day-named, with `00:00` repeated and carrying nothing. They
+    // read as the day alone, on one line (design ruling c86114 clause 2, kept
+    // by c86134).
+    const slot = measure7('00:00') + 12
+    const chosen = pick(
+      selectTimeTicks({ timestamps: hourly(73), plotWidth: 4 * slot, measureLabel: measure7 })
+    )
+    expect(chosen.map((c) => c.index)).toEqual([0, 24, 48, 72])
+    for (const { label } of chosen) expect(label).toMatch(/^[A-Z][a-z]{2}$/)
+    expect(new Set(chosen.map((c) => c.label)).size).toBe(4)
   })
 })
 
@@ -433,11 +470,11 @@ for (const theme of THEMES) {
 
     test('every adjacent pair clears the 12px gutter, not merely zero overlap', async ({ page }) => {
       // The corrected §3.19 formulation: the gutter is checked between labels
-      // that can ACTUALLY be adjacent, not against a uniform worst case. The
-      // pair that made the old arithmetic reject a 6h ladder — two
-      // day-prefixed labels side by side — cannot occur, because the
-      // repetition rule puts the day name on the first tick of a calendar day
-      // only, so those are >=24h apart while ticks are 6h apart.
+      // that can ACTUALLY be adjacent, not against a uniform worst case. Since
+      // #13007 a day-named tick is two lines, `[clock, day]`, so line 1 is the
+      // bare clock on every tick and holds the gutter by construction; line 2
+      // (the day, narrower) must at least never overlap. The 13:00 30h case
+      // (`late30_340`) is the one that cleared 4-5px when the day shared line 1.
       const m = await timeAxis(page, theme)
       const tight = []
       for (const [key, v] of Object.entries(m)) {
@@ -450,35 +487,67 @@ for (const theme of THEMES) {
             tight.push(`${key}: "${prev.label}"/"${cur.label}" gap ${Math.round(gap)}px`)
           }
         }
+        const days = v.labelled.filter((t) => t.day != null)
+        for (let i = 1; i < days.length; i += 1) {
+          const gap = days[i].px - days[i].w2 / 2 - (days[i - 1].px + days[i - 1].w2 / 2)
+          if (gap < 0) tight.push(`${key}: line 2 "${days[i - 1].day}"/"${days[i].day}" overlaps by ${-Math.round(gap)}px`)
+        }
       }
       expect(tight, `adjacent labels closer than the ${TICK_GUTTER}px floor`).toEqual([])
     })
 
-    test('the wide day-prefixed form never lands next to another wide one', () => {
-      // States the property the budget now relies on, so a future change to the
-      // repetition rule cannot silently invalidate the sizing. If two wide
-      // labels could be adjacent, budgeting on the recurring form would be
-      // unsound and the old worst-case reading would be right after all.
-      const chosen = pick(
-        selectTimeTicks({ timestamps: hourly(25), plotWidth: 1000, measureLabel: measure7 })
-      )
-      const isWide = (l) => /^[A-Z][a-z]{2} /.test(l)
-      for (let i = 1; i < chosen.length; i += 1) {
-        expect(
-          isWide(chosen[i - 1].label) && isWide(chosen[i].label),
-          `"${chosen[i - 1].label}" and "${chosen[i].label}" are adjacent and both wide`
-        ).toBe(false)
+    test('every opening hour, every middle-band rung: line 1 holds the gutter, line 2 never overlaps', () => {
+      // States the property the budget relies on, so a future change to the
+      // label shape cannot silently invalidate the sizing: the budget is priced
+      // on the bare clock, so every line-1 label must be no wider than it.
+      //
+      // Swept over every opening hour and every middle-band rung (#13007). A
+      // window opening at midnight, the only one this test once ran, can never
+      // show the defect: it took a 30h window opening at 13:00 to draw
+      // `Sun 18:00Mon 00:00`, and a 72h window to reach the 24h rung, where every
+      // tick is a midnight. Positions are Chart.js's bar-category centres.
+      const slot = measure7('00:00') + 12
+      const lines = (l) => (Array.isArray(l) ? l : [l])
+      const bad = []
+      for (const [spanH, rungH] of [[29, 1], [29, 3], [29, 6], [29, 12], [72, 24]]) {
+        // Exactly the slots this rung needs, so it is the finest that fits.
+        const plotWidth = (Math.floor(spanH / rungH) + 1) * slot
+        const n = spanH + 1
+        const px = (i) => ((i + 0.5) * plotWidth) / n
+        for (let open = 0; open < 24; open += 1) {
+          const chosen = pick(
+            selectTimeTicks({ timestamps: hourly(n, open), plotWidth, measureLabel: measure7 })
+          )
+          expect(chosen.length, `${spanH}h opening ${open}:00 placed under two ticks`).toBeGreaterThan(1)
+          expect(chosen[1].index - chosen[0].index, `${spanH}h opening ${open}:00 is not on the ${rungH}h rung`).toBe(
+            rungH
+          )
+          for (let i = 1; i < chosen.length; i += 1) {
+            const [a, b] = [chosen[i - 1], chosen[i]]
+            const [a1, a2] = lines(a.label)
+            const [b1, b2] = lines(b.label)
+            const gap1 = px(b.index) - measure7(b1) / 2 - (px(a.index) + measure7(a1) / 2)
+            // An exact fit is 12px; the epsilon absorbs float division.
+            if (gap1 < TICK_GUTTER - 1e-9) bad.push(`${rungH}h, opening ${open}:00: "${a1}"/"${b1}" gap ${gap1.toFixed(1)}px`)
+            if (a2 && b2) {
+              const gap2 = px(b.index) - measure7(b2) / 2 - (px(a.index) + measure7(a2) / 2)
+              if (gap2 < 0) bad.push(`${rungH}h, opening ${open}:00: line 2 "${a2}"/"${b2}" overlaps`)
+            }
+          }
+        }
       }
-      // And the recurring form really is the narrower one, or the budget is
-      // measuring the wrong string.
-      expect(Math.max(...RECURRING_LABELS.dayClock.map(measure7))).toBeLessThan(
-        Math.max(...WIDEST_LABELS.dayClock.map(measure7))
+      expect(bad, 'a line-1 pair under the gutter, or a line-2 pair overlapping').toEqual([])
+      // And no line any label puts beside a neighbour is wider than the form the
+      // budget is priced on.
+      expect(Math.max(...WIDEST_LABELS.dayClock.map(measure7))).toBe(
+        Math.max(...RECURRING_LABELS.dayClock.map(measure7))
       )
     })
 
     test('end labels are not clamped, truncated, or shoved off their tick', async ({ page }) => {
       // Asked for explicitly by design_agent on #2482. At a 6h ladder the first
-      // and last ticks carry the wide form and overhang their tick by ~32px. If
+      // and last ticks carry the day, now on a second line under the clock
+      // (#13007), and the clock overhangs its tick by ~18px. If
       // Chart.js clamped or shifted that text the label would no longer sit on
       // the instant it names — the `06:17` defect arriving from the other side.
       const m = await timeAxis(page, theme)
@@ -487,14 +556,26 @@ for (const theme of THEMES) {
       const last = v.labelled[v.labelled.length - 1]
 
       // Full text, not an ellipsis or a stub.
-      expect(first.label).toMatch(/^[A-Z][a-z]{2} \d{2}:\d{2}$/)
-      expect(last.label).toMatch(/^[A-Z][a-z]{2} \d{2}:\d{2}$/)
+      expect(first.label).toMatch(/^\d{2}:\d{2}$/)
+      expect(first.day).toMatch(/^[A-Z][a-z]{2}$/)
+      expect(last.label).toMatch(/^\d{2}:\d{2}$/)
+      expect(last.day).toMatch(/^[A-Z][a-z]{2}$/)
 
       // And their painted extent stays inside the canvas.
       expect(Math.round(first.px - first.w / 2), 'first label overflows the canvas left').toBeGreaterThanOrEqual(0)
       expect(Math.round(last.px + last.w / 2), 'last label overflows the canvas right').toBeLessThanOrEqual(
         v.canvasWidth
       )
+      // The reservation is now sized to the date band's `30 May` (#13007), so
+      // the date case's end labels are checked too.
+      for (const [key, c] of Object.entries(m)) {
+        if (!c || key.endsWith('_category') || !c.labelled.length) continue
+        const [f, l] = [c.labelled[0], c.labelled[c.labelled.length - 1]]
+        expect(Math.round(f.px - Math.max(f.w, f.w2) / 2), `${key}: first label overflows left`).toBeGreaterThanOrEqual(0)
+        expect(Math.round(l.px + Math.max(l.w, l.w2) / 2), `${key}: last label overflows right`).toBeLessThanOrEqual(
+          c.canvasWidth
+        )
+      }
     })
 
     test('no two rendered labels overlap, on any case or surface', async ({ page }) => {
@@ -511,6 +592,11 @@ for (const theme of THEMES) {
             collisions.push(`${key}: "${boxes[i - 1][2]}" / "${boxes[i][2]}"`)
           }
         }
+        // Line 2 (the day under a day-named clock, #13007).
+        const days = v.labelled.filter((t) => t.day != null).map((t) => [t.px - t.w2 / 2, t.px + t.w2 / 2, t.day])
+        for (let i = 1; i < days.length; i += 1) {
+          if (days[i][0] < days[i - 1][1]) collisions.push(`${key}: line 2 "${days[i - 1][2]}" / "${days[i][2]}"`)
+        }
       }
       expect(collisions, 'adjacent x labels share pixels — the smear defect').toEqual([])
     })
@@ -521,10 +607,12 @@ for (const theme of THEMES) {
       for (const [key, v] of Object.entries(m)) {
         if (!v || key.endsWith('_category')) continue
         for (const t of v.labelled) {
-          // Every band's output is a boundary form: HH:00, Ddd HH:00, or D Mon.
-          if (!/^(\d{1,2} [A-Z][a-z]{2}|([A-Z][a-z]{2} )?\d{2}:(00|30))$/.test(t.label)) {
+          // Every band's line 1 is a boundary form: HH:00, Ddd (the middle
+          // band's 24h rung, #13007), or D Mon. A line 2 is a weekday.
+          if (!/^(\d{1,2} [A-Z][a-z]{2}|[A-Z][a-z]{2}|\d{2}:(00|30))$/.test(t.label)) {
             bad.push(`${key}: "${t.label}"`)
           }
+          if (t.day != null && !/^[A-Z][a-z]{2}$/.test(t.day)) bad.push(`${key}: line 2 "${t.day}"`)
         }
       }
       expect(bad, 'a rendered tick is not on a calendar boundary').toEqual([])
@@ -701,14 +789,15 @@ test.describe('§3.66 sparkline mark selection: stock/position line vs flow/magn
 //
 // The values are only half the claim. The other half is WHY the left is zero —
 // because the y-axis column is wider than the overhang, not because the left
-// edge is special. Asserting `{left: 0, right: 33}` alone would pass just as
+// edge is special. Asserting `{left: 0, right: 22}` alone would pass just as
 // happily if someone hard-coded a zero, and would keep passing after the y axis
 // is hidden, which is exactly when the left stops being safe.
 // ---------------------------------------------------------------------------
 test.describe('time-axis end reservation', () => {
   test('today: the y-axis column absorbs the left overhang, the right pays in full', () => {
-    // ceil(65/2) = 33. Left: max(0, 33-36) = 0. Right: max(0, 33-0) = 33.
-    expect(TIME_AXIS_END_PADDING).toEqual({ left: 0, right: 33 })
+    // ceil(43/2) = 22 (`30 May`, the widest end line since the day name moved
+    // to its own line, #13007). Left: max(0, 22-36) = 0. Right: 22.
+    expect(TIME_AXIS_END_PADDING).toEqual({ left: 0, right: 22 })
   })
 
   test('the applied layout padding is the derivation, not a separate literal', () => {
@@ -729,12 +818,12 @@ test.describe('time-axis end reservation', () => {
   // the reservation must appear there. Under the old constant the left stayed
   // 0 and the first label clipped, with no test able to notice.
   test('a hidden y axis moves the reservation to the left rather than clipping', () => {
-    expect(timeAxisEndPadding({ yAxisColumnWidth: 0 })).toEqual({ left: 33, right: 33 })
+    expect(timeAxisEndPadding({ yAxisColumnWidth: 0 })).toEqual({ left: 22, right: 22 })
   })
 
   test('a narrowed y-axis column is paid for proportionally', () => {
-    // A single-digit maximum narrows the column; 33-20 = 13 is owed on the left.
-    expect(timeAxisEndPadding({ yAxisColumnWidth: 20 })).toEqual({ left: 13, right: 33 })
+    // A single-digit maximum narrows the column; 22-12 = 10 is owed on the left.
+    expect(timeAxisEndPadding({ yAxisColumnWidth: 12 })).toEqual({ left: 10, right: 22 })
   })
 
   test('structure on the right reduces the right side the same way', () => {

@@ -258,8 +258,8 @@ defineExpose({
   height: var(--asp-input-height);
   /* No padding of its own: the input carries the inset (below), so its box
      fills the control and a tap or click anywhere inside the border lands on
-     it (system_3 #13541, design c84997). The one departure from AspInput's
-     shell; the drawn box and the text's place are the same. */
+     it (system_3 #13541, design c84997). AspInput's shell does the same
+     (#13547), so the drawn box and the text's place match it. */
   padding: 0;
   background: var(--surface-elevated);
   border: 1px solid var(--border-control);

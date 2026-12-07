@@ -184,22 +184,24 @@ export const MIN_INTERIOR_BUDGET = 3
  * Horizontal space reserved OUTSIDE the plot for the end ticks' labels, in
  * `time` mode only.
  *
- * The first and last ticks of the middle band carry the wide day-prefixed form
- * — and they must, because the band boundary is usually exactly where the day
- * changes, so it is the one tick whose day name carries the most information.
- * `Mon 00:00 · … · 00:00` would show two identical-looking midnights with no
- * way to tell they are 24h apart.
+ * The first and last ticks of the middle band carry the day name — and they
+ * must, because the band boundary is usually exactly where the day changes, so
+ * it is the one tick whose day name carries the most information. Since #13007
+ * that name sits on a second line under the clock (`['00:00', 'Mon']`), so the
+ * widest LINE at an end is no longer `Mon 00:00` (65px) but the widest label
+ * any time band draws: the date band's `30 May`, 43px in the 12px tick font
+ * (the clock `00:00` is 36px, a weekday line at most 22px; measured on the
+ * fixture canvas, design ruling c86134 item 3).
  *
- * A label centred on the outermost tick therefore overhangs the plot by about
- * half its width. Measured on the real canvas at 340px: the wide form renders
- * 65px, the last tick sits at px 304, and its right edge lands at 337 against
- * a 340px canvas — **3px of headroom, and that headroom was Chart.js's own
- * layout padding rather than anything this preset asked for.** A longer
- * weekday abbreviation in another locale, a font-stack change, or a tick-size
- * bump consumes it, and none of those are edits anyone would think to re-check
- * an axis against.
+ * A label centred on the outermost tick overhangs the plot by about half its
+ * width. When the end label was `Mon 00:00`, measured at 340px: the last tick
+ * sat at px 304 and its right edge landed at 337 against a 340px canvas —
+ * **3px of headroom, and that headroom was Chart.js's own layout padding
+ * rather than anything this preset asked for.** A longer weekday abbreviation
+ * in another locale, a font-stack change, or a tick-size bump consumes it, and
+ * none of those are edits anyone would think to re-check an axis against.
  *
- * So the space is reserved explicitly: half the measured wide form, 33px. The
+ * So the space is reserved explicitly: half the widest end label, 22px. The
  * geometry then holds because the layout committed to it, not because a
  * library internal happened to leave room. The rendered-bounds assertion in
  * `bar-chart.spec.js` stays as the guard, but it is no longer the only thing
@@ -215,7 +217,7 @@ export const MIN_INTERIOR_BUDGET = 3
  * overhang and nothing more.
  *
  * Each side is DERIVED from what that side already provides, rather than the
- * right being set to 33 and the left asserted to need nothing. Both sides carry
+ * right being set to a literal and the left asserted to need nothing. Both sides carry
  * the same overhang; they differ only in what structure already absorbs it. The
  * left ends up at 0 today because the y-axis tick column is wider than the
  * overhang — an arithmetic result, not a property of the left edge. It stops
@@ -226,8 +228,12 @@ export const MIN_INTERIOR_BUDGET = 3
  * until something unrelated moves, silently clipped after.
  */
 
-/** Wide form (`Mon 00:00`) measured on the reference render at 340px. */
-export const TIME_AXIS_WIDE_LABEL_WIDTH = 65
+/**
+ * The widest single line a time axis can put at an end: the date band's
+ * `30 May` (43px in the 12px tick font). It was `Mon 00:00` (65px) until the
+ * day name moved to its own line (#13007).
+ */
+export const TIME_AXIS_WIDE_LABEL_WIDTH = 43
 
 /** The y-axis tick column the layout already allocates on that same render. */
 export const TIME_AXIS_Y_AXIS_COLUMN = 36
@@ -252,7 +258,7 @@ export function timeAxisEndPadding({
   }
 }
 
-/** Today: `{ left: 0, right: 33 }` — byte-identical to the previous scalar. */
+/** Today: `{ left: 0, right: 22 }` (it was `{ left: 0, right: 33 }` before #13007). */
 export const TIME_AXIS_END_PADDING = timeAxisEndPadding()
 
 /** The `xAxis` prop's closed set. `category` is the default — nothing existing shifts. */
@@ -298,19 +304,21 @@ export const RECURRING_LABELS = {
 }
 
 /**
- * The widest form each band can produce. NOT used for the budget — kept for the
- * pairwise gutter check, which is the rule that actually protects legibility.
+ * The widest LINE each band can produce. NOT used for the budget — kept so the
+ * tests can check the budget prices the widest line any label puts beside a
+ * neighbour.
  *
- * §3.19's 12px gutter is checked between labels that can genuinely be
- * ADJACENT, not against a uniform worst case. At a 6h interval two
- * day-prefixed labels are never neighbours: the repetition rule puts the day
- * name on the first tick of a calendar day only, so those are >=24h apart
- * while ticks are 6h apart. The pair that made the old arithmetic reject a 6h
- * ladder — wide against wide — cannot occur.
+ * In the middle band a day-named tick is two lines, `['00:00', 'Mon']`: the
+ * clock line is the same bare form on every tick, and the day line (narrower)
+ * sits under it. So the widest line equals the recurring form, and §3.19's
+ * 12px gutter holds between every adjacent pair, not only between two bare
+ * ones (#13007, design ruling c86134). As one line, `Mon 00:00` was the widest
+ * form and beside a bare `06:00` cleared 4-5px, and two of them (a first tick
+ * just before a midnight) overlapped.
  */
 export const WIDEST_LABELS = {
   clock: ['00:00'],
-  dayClock: WEEKDAYS.map((w) => `${w} 00:00`),
+  dayClock: ['00:00', ...WEEKDAYS],
   date: MONTHS.map((m) => `30 ${m}`),
 }
 
@@ -367,15 +375,29 @@ const boundariesIn = (start, end, interval) => {
  * midnight tick always carries its day — so the reader sees where the day
  * flips without counting. `Tue 00:00 · 06:00 · 12:00 · 18:00 · Wed 00:00`: the
  * day appears exactly where it carries information.
+ *
+ * The day goes on a SECOND line, under the clock: a day-named tick is the
+ * two-line label `['00:00', 'Mon']`, which Chart.js draws as stacked lines
+ * (as `fitCategoryLabels` relies on for §3.120 Q10). The clock line is then
+ * the bare form on every tick, which is exactly what the budget is priced on
+ * (`RECURRING_LABELS`), so `bare + 12` holds between every adjacent pair by
+ * construction. As one line, `Mon 00:00` (65px) beside `06:00` (36px) cleared
+ * 4-5px, and a window opening at 13:00 drew `Sun 18:00Mon 00:00` (#13007;
+ * design ruling c86134).
+ *
+ * On the day rung (`interval === DAY`) every tick is a midnight, so `00:00`
+ * would repeat on every one and carry nothing: those ticks read as the day name
+ * alone, on one line, `Sun · Mon · Tue` (design ruling c86114, clause 2).
  */
-export const formatTick = (ts, band, prevTs = null) => {
+export const formatTick = (ts, band, prevTs = null, { interval = null } = {}) => {
   const d = new Date(ts)
   if (band === 'clock') return clockOf(d)
   if (band === 'date') return `${d.getDate()} ${MONTHS[d.getMonth()]}`
 
+  if (interval === DAY) return WEEKDAYS[d.getDay()]
   const isMidnight = d.getHours() === 0 && d.getMinutes() === 0
   const dayChanged = prevTs === null || startOfDay(prevTs) !== startOfDay(ts)
-  return dayChanged || isMidnight ? `${WEEKDAYS[d.getDay()]} ${clockOf(d)}` : clockOf(d)
+  return dayChanged || isMidnight ? [clockOf(d), WEEKDAYS[d.getDay()]] : clockOf(d)
 }
 
 /**
@@ -459,7 +481,7 @@ export const selectTimeTicks = ({ timestamps = [], plotWidth = 0, measureLabel }
     // `06:17` on the axis, which is the exact arbitrary instant Decision 1
     // exists to forbid. The bucket chooses the POSITION; the boundary supplies
     // the TEXT.
-    labels[i] = formatTick(mark, band, prev)
+    labels[i] = formatTick(mark, band, prev, { interval })
     prev = mark
   }
 

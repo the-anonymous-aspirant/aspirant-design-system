@@ -811,10 +811,15 @@ watch(() => props.disabled, (d) => d && closePanel({ focusTrigger: false }))
   align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
-  /* §3.10 filter canon: 34px control height. Overridable per call site. */
-  height: var(--asp-select-height, 34px);
+  /* §3.10 filter canon: 34px control height, overridable per call site. It is
+     the LEAST height (system_3 #12390): the trigger grows with a value that
+     wraps, and the value is never cut or run over. The 4px block padding is a
+     wrapped value's inset to the border; one line at line-height 1.5 below
+     768 is 4 + 24 + 4 + 2 = 34px, exactly the old box, and one line from 768
+     up sits centred in the 34px. */
+  min-height: var(--asp-select-height, 34px);
   min-width: 10rem;
-  padding: 0 var(--space-sm);
+  padding: var(--space-2xs) var(--space-sm);
   background: var(--surface-elevated);
   color: var(--text-body);
   /*
@@ -862,11 +867,24 @@ watch(() => props.disabled, (d) => d && closePanel({ focusTrigger: false }))
   opacity: 0.55;
 }
 
+/* The value wraps from its own left edge (a <button> centres its text), and a
+   word breaks only when it is wider than the line, as the panel's options do.
+   No white-space here: a call site that sets nowrap keeps its one line. */
+.select__value {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
 .select__value--placeholder {
   color: var(--text-muted);
 }
 
+/* Whole beside a wrapped value: it never shrinks, and the trigger's
+   align-items centres it on the lines. */
 .select__caret {
+  flex: none;
   font-size: var(--text-xs);
   line-height: 1;
 }

@@ -6,6 +6,12 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **Icon registry: `roadmap`, the console's Roadmap page** (system_3
+  #13778, design #13768; §3.197 Decision 1). The console's backlog map becomes
+  the Roadmap, with its own sidebar entry directly before Tasks. Its icon is
+  the registered name `roadmap`, glyph ⇶ (U+21F6), which is in Iosevka 400
+  latin and used by no other name. No other entry changes.
+
 - **AspBarChart time axis: the day name goes on a second line under the
   clock** (system_3 #13007, design c86134 and c86114 clause 2; §3.19). A 30h
   window opening at 13:00 drew `Sun 18:00Mon 00:00` on the 6h rung, and even

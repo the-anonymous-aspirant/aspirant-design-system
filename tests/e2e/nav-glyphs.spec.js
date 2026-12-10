@@ -1,13 +1,16 @@
 import { expect, test } from '@playwright/test'
 
-// The system_3 console's nav names (#8018, and `prs` since #12230): registered
-// glyph-only, so AspSidebarLink renders them through AspIcon rather than
-// verbatim, and they take the §1.4 hand-drawn upgrade once the SVG pipeline serves them.
+// The system_3 console's nav names (#8018, `prs` since #12230, `roadmap` since
+// #13778): registered glyph-only, so AspSidebarLink renders them through
+// AspIcon rather than verbatim, and they take the §1.4 hand-drawn upgrade once
+// the SVG pipeline serves them.
 
 const FIXTURE = '/tests/e2e/fixtures/nav-glyphs.html'
 
 const GLYPHS = {
   agents: '◉',
+  // The Roadmap page, before Tasks (system_3 #13778, design #13768, §3.197).
+  roadmap: '⇶',
   tasks: '☑',
   // The full PR list (system_3 #12230, design ack c75887 on #12076).
   prs: '⇄',

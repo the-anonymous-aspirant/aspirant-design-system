@@ -74,3 +74,10 @@ test('prs carries the glyph design ruled for the console PR list', () => {
   const users = Object.entries(iconRegistry).filter(([, { glyph }]) => glyph === '\u21C4').map(([n]) => n)
   expect(users).toEqual(['prs'])
 })
+
+test('roadmap carries the glyph design ruled for the console Roadmap page', () => {
+  // system_3 #13778, design #13768 (§3.197): ⇶ (U+21F6), used by no other name.
+  expect(iconRegistry.roadmap.glyph).toBe('\u21F6')
+  const users = Object.entries(iconRegistry).filter(([, { glyph }]) => glyph === '\u21F6').map(([n]) => n)
+  expect(users).toEqual(['roadmap'])
+})

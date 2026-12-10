@@ -76,6 +76,10 @@ export const iconRegistry = {
   // names is an asset_map.json key, so AspIcon's image arm stays off and only
   // the `${name}.svg` arm can ever upgrade them.
   agents: { glyph: '◉', asset: null },
+  // The console's Roadmap page, `/roadmap`, directly before Tasks in its sidebar.
+  // ⇶ (U+21F6) is in Iosevka 400 latin, and no other name uses it
+  // (system_3 #13768, §3.197).
+  roadmap: { glyph: '⇶', asset: null },
   tasks: { glyph: '☑', asset: null },
   // The console's full PR list, `/prs`, directly after Tasks in its sidebar.
   // ⇄ (U+21C4) is in Iosevka 400 latin, and no other name uses it

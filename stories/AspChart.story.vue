@@ -25,6 +25,20 @@ const movingData = {
   labels: hours,
   datasets: [{ label: 'CPU (%)', data: [22, 25, 31, 28, 35, 41, 47, 52, 58, 61, 57, 49, 44, 39, 46, 53, 60, 55, 48, 40, 33, 29, 26, 24] }],
 }
+// system_3 #12384: an axis title takes its tick labels' ink and face. A
+// consumer's own title colour or font is kept.
+const titledOptions = {
+  scales: {
+    x: { title: { display: true, text: 'day of the week' } },
+    y: { title: { display: true, text: 'count' } },
+  },
+}
+const consumerTitleOptions = {
+  scales: {
+    x: { title: { display: true, text: 'day of the week', color: '#c2185b' } },
+    y: { title: { display: true, text: 'count', color: '#c2185b' } },
+  },
+}
 const frameFor = (data) => ({ scales: { y: normalizeValueDomain(data, { encoding: 'position' }) } })
 
 const barData = {
@@ -131,6 +145,23 @@ const scatterData = {
           :options="{ plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } }"
           aria-label="Line chart with legend moved to the bottom"
         />
+      </div>
+    </Variant>
+
+    <Variant title="Line with axis titles, light and dark">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+        <div data-theme="light" style="padding: 16px; background: var(--surface-page); color: var(--text-body);">
+          <AspChart type="line" :data="lineData" :options="titledOptions" :height="260" aria-label="Weekly tasks done and messages, with axis titles, light theme" />
+        </div>
+        <div data-theme="dark" style="padding: 16px; background: var(--surface-page); color: var(--text-body);">
+          <AspChart type="line" :data="lineData" :options="titledOptions" :height="260" aria-label="Weekly tasks done and messages, with axis titles, dark theme" />
+        </div>
+      </div>
+    </Variant>
+
+    <Variant title="Axis titles: a consumer title colour is kept">
+      <div style="padding: 16px; background: var(--surface-page);">
+        <AspChart type="line" :data="lineData" :options="consumerTitleOptions" :height="260" aria-label="Weekly tasks done and messages, with axis titles in a consumer colour" />
       </div>
     </Variant>
 

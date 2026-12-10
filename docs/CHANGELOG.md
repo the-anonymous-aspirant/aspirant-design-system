@@ -12,6 +12,15 @@ newest first. Each entry names the design ruling it implements.
   the registered name `roadmap`, glyph ⇶ (U+21F6), which is in Iosevka 400
   latin and used by no other name. No other entry changes.
 
+- **AspChart: an axis title takes its tick labels' ink and face** (system_3
+  #12384; §3.78). AspChart themed each cartesian scale's ticks but not its
+  `title`, so a title a consumer turned on was drawn in Chart.js's `#666` and
+  default sans, 3.03:1 on the dark page. The x and y scales now default
+  `title.color` and `title.font.family` to the ticks' values. A consumer's own
+  title colour or font is kept; `display`, `text` and `font.size` stay the
+  consumer's. Consumers that turn titles on see them change on their next pin
+  bump.
+
 - **AspBarChart time axis: the day name goes on a second line under the
   clock** (system_3 #13007, design c86134 and c86114 clause 2; §3.19). A 30h
   window opening at 13:00 drew `Sun 18:00Mon 00:00` on the 6h rung, and even

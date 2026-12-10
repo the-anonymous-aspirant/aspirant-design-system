@@ -294,15 +294,23 @@ const themedDefaults = (ChartCtor) => {
   }
 
   // Cartesian charts get themed axes; circular charts have no scales.
+  //
+  // An axis title takes its tick labels' ink and face (system_3 #12384): left
+  // alone, Chart.js draws it in its own #666 and default sans, 3.03:1 on the
+  // dark page. Only the colour and the family are set, as defaults the
+  // consumer's options merge over: a consumer title colour or font is kept,
+  // and whether a title shows, its text and its size stay the consumer's.
   if (!isCircular()) {
     base.scales = {
       x: {
         ticks: { color: axis, font: { family: font } },
+        title: { color: axis, font: { family: font } },
         grid: { color: grid },
         border: { color: grid },
       },
       y: {
         ticks: { color: axis, font: { family: font } },
+        title: { color: axis, font: { family: font } },
         grid: { color: grid },
         border: { color: grid },
       },

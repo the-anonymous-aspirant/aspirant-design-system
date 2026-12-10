@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AspSelect: the trigger grows with a long value (system_3 #12390)</title>
+<script>
+  if (new URLSearchParams(location.search).get('theme') === 'dark')
+    document.documentElement.setAttribute('data-theme', 'dark')
+</script>
+<style>
+  /* aspirant-client's root type (src/style.css): the house face at line-height
+     1.5, which the trigger inherits through `font: inherit`. */
+  :root { font-family: var(--font-family-base); line-height: 1.5; }
+  body { margin: 0; background: var(--surface-page); color: var(--text-body); }
+  /* The edited payment's "Client" at 360: a 312px trigger in a 360px column
+     with its 24px gutters (border-box, from the design system's reset). */
+  .box { width: 360px; padding: 16px 24px; display: flex; flex-direction: column; gap: 16px; }
+  .box .select { width: 100%; }
+  .box .select__trigger { width: 100%; }
+  /* A call site that has ruled one line (aspirant-client's category filter,
+     AspDataTable's card sort): the value stays on one line, cut with an
+     ellipsis by the call site's own choice. */
+  .nowrap .select__value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+<div id="app"></div>
+<script type="module" src="./select-grow.js"></script>

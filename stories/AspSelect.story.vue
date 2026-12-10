@@ -18,6 +18,19 @@ const empty = ref(null)
 const filterAgent = ref('all')
 const filterSearch = ref('')
 const long = ref(null)
+// A long value grows the trigger (system_3 #12390). Three clients in the
+// edited payment's 312px "Client" field: 28, 43 and 74 characters, invented.
+const CLIENTS = [
+  { value: 'c28', label: 'Beispiel Handelsgesellschaft' },
+  { value: 'c43', label: 'Rechtsanwaltskanzlei Beispiel & Partner mbB' },
+  {
+    value: 'c74',
+    label: 'Mara-Sophie Esempio-Fittizio (Rechtsanwaltskanzlei Beispiel & Partner mbB)',
+  },
+]
+const client28 = ref('c28')
+const client43 = ref('c43')
+const client74 = ref('c74')
 // Option groups (system_3 #10701): "Other" exists on both sides, which is why
 // Transactions' filter needs real groups rather than one flat list.
 const GROUPED = [
@@ -228,6 +241,18 @@ const addCategory = (name) => {
       </p>
     </Variant>
 
+    <Variant title="A long value grows the trigger">
+      <div class="grow-column">
+        <AspSelect v-model="client28" label="Client" :options="CLIENTS" />
+        <AspSelect v-model="client43" label="Client" :options="CLIENTS" />
+        <AspSelect v-model="client74" label="Client" :options="CLIENTS" />
+      </div>
+      <p class="note">
+        A value wider than the trigger wraps from its own left edge, and the trigger grows to hold
+        it with a 4px inset; it is never cut. One line stays at 34px.
+      </p>
+    </Variant>
+
     <Variant title="Dark theme">
       <div data-theme="dark" class="dark-pane">
         <AspSelect v-model="selected" label="Agent" :options="OPTIONS" />
@@ -254,6 +279,18 @@ const addCategory = (name) => {
 .dark-pane {
   padding: var(--space-lg);
   background: var(--surface-page);
+}
+
+/* The edited payment's "Client" field at 360: a 312px trigger. */
+.grow-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  width: 312px;
+}
+.grow-column :deep(.select),
+.grow-column :deep(.select__trigger) {
+  width: 100%;
 }
 
 .note {

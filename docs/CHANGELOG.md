@@ -21,6 +21,17 @@ newest first. Each entry names the design ruling it implements.
   consumer's. Consumers that turn titles on see them change on their next pin
   bump.
 
+- **AspSelect: the trigger grows with a long value; it is never cut or run
+  over** (system_3 #12390). The trigger had a fixed 34px height, so a value
+  wider than it wrapped inside the box and ran past its top and bottom edges:
+  a 43-character client name lost a third of each line at 360, and a
+  74-character one showed only its middle line. `--asp-select-height` (34px)
+  is now the trigger's least height, with a 4px block padding: the value
+  wraps from its own left edge (`overflow-wrap: anywhere`), and the trigger
+  grows to hold it. One line is exactly the old box. The caret never shrinks
+  and stays centred. A call site that sets `white-space: nowrap` on
+  `.select__value` keeps its one line, as AspDataTable's card sort does.
+
 - **AspBarChart time axis: the day name goes on a second line under the
   clock** (system_3 #13007, design c86134 and c86114 clause 2; §3.19). A 30h
   window opening at 13:00 drew `Sun 18:00Mon 00:00` on the 6h rung, and even

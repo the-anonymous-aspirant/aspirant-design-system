@@ -144,6 +144,8 @@ Slots (Item): default (overrides `label`). Emits: `click`.
 
 Chart.js v4 wrapper — pre-configures series colors from the `--chart-series-1..10` palette tokens, axes from `--text-muted`, grid from `--border-subtle`, a dark-card tooltip, and a `data-theme` dark swap (re-themes via a `MutationObserver` on the root, no prop toggle). Not a full charting library, just a themed shell. `chart.js` is an **optional peer dependency** — the consuming app installs it.
 
+**Updates (system_3 #14486).** A change to `data` alone updates the existing chart in place, with no animation (`chart.update('none')`): the bars or points move to their new values in one frame and keep the palette theming a rebuild would give them. A chart that re-reads on a timer is a live reading, and its caption already states the new values, so neither an entrance replay nor a tween may draw anything else. Any other change rebuilds the chart, as before: `type`, `options`, `height`, `plugins`, and a theme flip. First paint still plays Chart.js's entrance, unless `prefers-reduced-motion` is set or the consumer passes `animation: false`.
+
 Props: `type` (line | bar | pie | doughnut | scatter), `data`, `options` (deep-merged over defaults), `height` (number px or CSS length), `ariaLabel` (canvas `role="img"` text alternative).
 
 Datasets that omit their own colors are auto-assigned from the palette (by dataset for cartesian charts, by slice for pie/doughnut). Respects `prefers-reduced-motion`.

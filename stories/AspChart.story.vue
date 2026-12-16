@@ -1,4 +1,5 @@
 <script setup>
+import { onBeforeUnmount, ref } from 'vue'
 import AspChart from '../src/components/AspChart.vue'
 import { normalizeValueDomain } from '../src/utils/normalize_value_domain.js'
 
@@ -62,6 +63,18 @@ const pieData = {
   datasets: [{ data: [42, 12, 25, 6, 4] }],
 }
 
+// system_3 #14486: a chart that re-reads on a timer is a live reading. Each
+// refresh changes only `data`, so AspChart updates the chart in place: the bars
+// move to the new values in one frame, and after first paint no bar grows from
+// zero. The caption states the same values as the bars at every moment.
+const minutes = ['06:00', '06:01', '06:02', '06:03', '06:04', '06:05']
+const liveValues = () => minutes.map(() => Math.round(20 + Math.random() * 80))
+const liveData = ref({ labels: minutes, datasets: [{ label: 'Log lines per minute', data: liveValues() }] })
+const liveTimer = setInterval(() => {
+  liveData.value = { labels: minutes, datasets: [{ label: 'Log lines per minute', data: liveValues() }] }
+}, 2000)
+onBeforeUnmount(() => clearInterval(liveTimer))
+
 const scatterData = {
   datasets: [
     {
@@ -85,6 +98,7 @@ const scatterData = {
       <p><strong>When to use:</strong> dashboards, trend/latency panels, distribution breakdowns — anywhere a live chart beats a table.</p>
       <p><strong>When not to use:</strong> a tiny inline trend inside a table row (that wants a lightweight SVG sparkline, not a full Chart.js canvas).</p>
       <p><strong>Dark mode:</strong> the chart reads tokens off the live element, so wrapping it in <code>[data-theme="dark"]</code> (or flipping it on the root) re-themes without any prop.</p>
+      <p><strong>Live data:</strong> a change to <code>data</code> alone updates the chart in place, with no animation, so a chart that refreshes on a timer never replays its entrance. A change to <code>type</code>, <code>options</code>, <code>height</code> or <code>plugins</code>, or a theme flip, rebuilds it.</p>
       <p><strong>chart.js</strong> is an optional peer dependency — install it in the consuming app.</p>
     </template>
 
@@ -115,6 +129,13 @@ const scatterData = {
     <Variant title="Bar (grouped, 3 series)">
       <div style="padding: 16px; background: var(--surface-page);">
         <AspChart type="bar" :data="multiBarData" :height="320" aria-label="Daily activity by agent" />
+      </div>
+    </Variant>
+
+    <Variant title="Bar, live: refreshes every 2 s, updated in place">
+      <div style="padding: 16px; background: var(--surface-page); color: var(--text-body);">
+        <p style="margin: 0 0 8px;">Latest: {{ liveData.datasets[0].data.join(', ') }}</p>
+        <AspChart type="bar" :data="liveData" :height="260" aria-label="Log lines per minute, refreshed every 2 seconds" />
       </div>
     </Variant>
 

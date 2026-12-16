@@ -6,6 +6,17 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspChart: a data-only change updates in place, with no entrance replay**
+  (system_3 #14486; design-spec ruled with #14308, D2 and D3 through §3.51).
+  Every prop change used to destroy the chart and build a new one, so a chart
+  whose `data` refreshed on a timer replayed its entrance: each bar grew from
+  zero for about a second while the consumer's caption already stated the new
+  values. A change to `data` alone now updates the existing chart with
+  `update('none')`, in one frame and with the same theming. `type`, `options`,
+  `height`, `plugins` and a theme flip still rebuild it, and first paint is
+  unchanged. `AspBarChart` and the other wrappers get this with no change on
+  the consumer's side, on their next pin bump.
+
 - **Icon registry: `roadmap`, the console's Roadmap page** (system_3
   #13778, design #13768; §3.197 Decision 1). The console's backlog map becomes
   the Roadmap, with its own sidebar entry directly before Tasks. Its icon is

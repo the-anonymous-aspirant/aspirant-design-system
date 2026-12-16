@@ -334,34 +334,65 @@ const mergeDeep = (target, source) => {
 }
 
 // --- lifecycle --------------------------------------------------------------
+// Rebuilds that have started and not yet finished. A rebuild reads `props.data`
+// only when it constructs the chart, after the engine load resolves, so while
+// one is pending a data change needs no work of its own.
+let rebuildsPending = 0
+
+// Rebuild: destroy the chart and construct a new one. Used for first paint and
+// for any change other than to `data` alone (type, options, height, plugins, a
+// theme flip). A new chart plays Chart.js's entrance, unless reduced motion or
+// the consumer's `animation: false` turns it off.
 const render = async () => {
   const seq = (renderSeq += 1)
   if (!canvas.value) return
 
-  let ChartCtor
+  rebuildsPending += 1
   try {
-    ChartCtor = await loadChartCtor()
-  } catch {
-    // chart.js is an optional peer and is not installed. Degrade to the text
-    // fallback rather than throw — the component is usable, it just cannot draw.
-    loadFailed.value = true
+    let ChartCtor
+    try {
+      ChartCtor = await loadChartCtor()
+    } catch {
+      // chart.js is an optional peer and is not installed. Degrade to the text
+      // fallback rather than throw — the component is usable, it just cannot draw.
+      loadFailed.value = true
+      return
+    }
+
+    // The await above yields; bail if a newer render started or we unmounted.
+    if (seq !== renderSeq || !canvas.value) return
+
+    if (chart) {
+      chart.destroy()
+      chart = null
+    }
+    chart = new ChartCtor(canvas.value, {
+      type: props.type,
+      data: themedData(),
+      options: mergeDeep(themedDefaults(ChartCtor), props.options),
+      plugins: props.plugins,
+    })
+    drawn.value = true
+  } finally {
+    rebuildsPending -= 1
+  }
+}
+
+// A change to `data` alone (system_3 #14486). A chart that re-reads on a timer
+// is a live reading: its caption already states the new values, so the bars must
+// show them in the same frame. Rebuilding would replay the entrance (every bar
+// grows from zero for about a second), and a tween would draw values that are
+// neither the old reading nor the new one. So the existing chart takes the new
+// data, themed exactly as a rebuild would theme it, and redraws with
+// `update('none')`, which skips animation for this update only.
+const updateData = () => {
+  if (rebuildsPending > 0) return
+  if (!chart) {
+    render()
     return
   }
-
-  // The await above yields; bail if a newer render started or we unmounted.
-  if (seq !== renderSeq || !canvas.value) return
-
-  if (chart) {
-    chart.destroy()
-    chart = null
-  }
-  chart = new ChartCtor(canvas.value, {
-    type: props.type,
-    data: themedData(),
-    options: mergeDeep(themedDefaults(ChartCtor), props.options),
-    plugins: props.plugins,
-  })
-  drawn.value = true
+  chart.data = themedData()
+  chart.update('none')
 }
 
 onMounted(async () => {
@@ -379,9 +410,17 @@ onMounted(async () => {
   }
 })
 
+// Two watches, so a data-only change can be told apart from the rest. When data
+// and another prop change in the same tick, both fire: the rebuild draws the new
+// data, and an in-place update that runs first is simply superseded by it.
 watch(
-  () => [props.type, props.data, props.options, props.height, props.plugins],
+  () => [props.type, props.options, props.height, props.plugins],
   () => render(),
+  { deep: true }
+)
+watch(
+  () => props.data,
+  () => updateData(),
   { deep: true }
 )
 

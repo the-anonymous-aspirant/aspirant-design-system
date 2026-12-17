@@ -15,6 +15,7 @@ import {
   extremesPlugin,
   thresholdPlugin,
 } from '../utils/bar_chart_options.js'
+import { createTooltipNode, fillTooltipNode, placeTooltip } from '../utils/sparkline_tooltip.js'
 
 // AspBarChart — an opinionated PRESET over AspChart(type: bar), not a second
 // chart engine (system_3 #2380, spec #2227, conventions §3.10).
@@ -460,6 +461,61 @@ const mergeDeep = (target, source) => {
   return out
 }
 
+// --- the sparkline's DOM tooltip (system_3 #14524, design ack c93193) -------
+// Chart.js paints its tooltip on the chart's own 48px canvas, which cut the
+// paired card's second series line off (probe c93189 on #14504). The sparkline
+// draws it as one fixed node on `document.body` instead, through the tooltip's
+// `external` hook. Chart.js still runs the preset's `title`/`label` callbacks
+// with `enabled: false`, so the lines are the ones the canvas showed.
+let tipEl = null
+let tipListening = false
+
+// On touch a tap navigates the card and no tooltip is drawn: the caption and
+// the detail page carry the figures there (§3.122 P8, c93193).
+const canHover = () =>
+  typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(hover: hover)').matches
+
+const hideTip = () => {
+  if (tipEl) tipEl.style.visibility = 'hidden'
+  if (tipListening) {
+    window.removeEventListener('scroll', hideTip, true)
+    tipListening = false
+  }
+}
+
+const renderTip = ({ chart, tooltip }) => {
+  if (!tooltip || tooltip.opacity === 0 || !canHover()) return hideTip()
+  if (!tipEl) {
+    tipEl = createTooltipNode()
+    document.body.appendChild(tipEl)
+  }
+  const p = paint.value
+  fillTooltipNode(tipEl, {
+    title: tooltip.title || [],
+    lines: (tooltip.body || []).flatMap((b) => b.lines),
+    paint: { bg: p.tooltipBg, ink: p.tooltipInk, border: p.axisLine, fontFamily: p.fontFamily },
+  })
+  const rect = chart.canvas.getBoundingClientRect()
+  const { left, top, placement } = placeTooltip({
+    pointX: rect.left + tooltip.caretX,
+    pointY: rect.top + tooltip.caretY,
+    width: tipEl.offsetWidth,
+    height: tipEl.offsetHeight,
+    viewportWidth: document.documentElement.clientWidth,
+    viewportHeight: document.documentElement.clientHeight,
+  })
+  tipEl.style.left = `${left}px`
+  tipEl.style.top = `${top}px`
+  tipEl.dataset.placement = placement
+  tipEl.style.visibility = 'visible'
+  // Any scroll, of the page or of a scrolling ancestor, moves the point out
+  // from under a fixed node, so it hides until the pointer moves again.
+  if (!tipListening) {
+    window.addEventListener('scroll', hideTip, { capture: true, passive: true })
+    tipListening = true
+  }
+}
+
 const chartOptions = computed(() => {
   const p = paint.value
   const preset = isLineMark.value
@@ -506,6 +562,11 @@ const chartOptions = computed(() => {
         autoHorizontal:
           typeof props.threshold !== 'number' && !props.markExtremes && props.options?.indexAxis === undefined,
       })
+
+  // The sparkline variant only; `regular` and `compact` keep the canvas tooltip.
+  if (props.variant === 'sparkline') {
+    preset.plugins.tooltip = { ...preset.plugins.tooltip, enabled: false, external: renderTip }
+  }
 
   if (typeof props.threshold === 'number') {
     preset.plugins.aspThreshold = {
@@ -578,6 +639,9 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  hideTip()
+  if (tipEl) tipEl.remove()
+  tipEl = null
   if (themeObserver) themeObserver.disconnect()
   if (sizeObserver) sizeObserver.disconnect()
 })

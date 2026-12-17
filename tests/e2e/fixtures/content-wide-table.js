@@ -11,6 +11,7 @@
 import { createApp, h, ref } from 'vue'
 
 import '../../../build/tokens.css'
+import '../../../src/fonts/fonts.css'
 import { AspContent, AspChatBubble } from '../../../src/index.js'
 
 const WIDE_TABLE = [
@@ -24,7 +25,7 @@ const NARROW_TABLE = ['| A | B |', '| --- | --- |', '| 1 | 2 |'].join('\n')
 
 const WIDE_CODE = [
   '```bash',
-  "s3 action log --kind reconcile_checked --actor-id 204 -- s3 backlog --agent aspirant_engineer --with-a-long-tail",
+  's3 action log --kind reconcile_checked --actor-id 204 -- s3 backlog --agent aspirant_engineer --with-a-long-tail',
   '```',
 ].join('\n')
 
@@ -38,7 +39,9 @@ const LONG_IDENTIFIER = "backend.human_review_queue.subject_review_state(conn, '
 
 createApp({
   setup() {
-    const pageBody = ref(`Before the table.\n\n${WIDE_TABLE}\n\nBetween.\n\n${NARROW_TABLE}\n\n${WIDE_CODE}\n\nAfter.`)
+    const pageBody = ref(
+      `Before the table.\n\n${WIDE_TABLE}\n\nBetween.\n\n${NARROW_TABLE}\n\n${WIDE_CODE}\n\nAfter.`
+    )
     return () =>
       h('div', [
         h(
@@ -52,7 +55,9 @@ createApp({
           },
           'swap'
         ),
-        h('section', { id: 'page' }, [h(AspContent, { content: pageBody.value, type: 'markdown' })]),
+        h('section', { id: 'page' }, [
+          h(AspContent, { content: pageBody.value, type: 'markdown' }),
+        ]),
         h('section', { id: 'bubble' }, [
           h('ul', [
             h(AspChatBubble, { kind: 'agent', sender: 'engineer' }, () =>

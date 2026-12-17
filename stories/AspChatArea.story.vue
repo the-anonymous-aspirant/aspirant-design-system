@@ -301,8 +301,19 @@ const BUBBLE_TABLE = `Red rows this week:
       <!-- system_3 #14508: cells break between words only, so the table
            outgrows the bubble and AspContent's scroller engages; the fade
            dissolves into the bubble, not the page. Narrow the canvas to 390. -->
-      <div style="background: var(--surface-card); padding: 12px; border-radius: 8px; max-width: 390px">
-        <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+      <div
+        style="background: var(--surface-card); padding: 12px; border-radius: 8px; max-width: 390px"
+      >
+        <ul
+          style="
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+          "
+        >
           <AspChatBubble kind="agent" sender="aspirant_engineer" timestamp="10:00">
             <AspContent :content="BUBBLE_TABLE" type="markdown" :max-height="null" />
           </AspChatBubble>

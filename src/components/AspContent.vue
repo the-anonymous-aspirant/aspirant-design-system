@@ -357,13 +357,19 @@ const prose = ref(null)
 const parseColor = (color) => {
   let m = /^rgba?\(([^)]+)\)$/i.exec(color)
   if (m) {
-    const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number)
+    const p = m[1]
+      .split(/[\s,/]+/)
+      .filter(Boolean)
+      .map(Number)
     return p.length >= 3 ? [p[0], p[1], p[2], p[3] ?? 1] : null
   }
   // A color-mix() token computes to this form in Chromium.
   m = /^color\(srgb\s+([^)]+)\)$/i.exec(color)
   if (m) {
-    const p = m[1].split(/[\s/]+/).filter(Boolean).map(Number)
+    const p = m[1]
+      .split(/[\s/]+/)
+      .filter(Boolean)
+      .map(Number)
     return p.length >= 3 ? [p[0] * 255, p[1] * 255, p[2] * 255, p[3] ?? 1] : null
   }
   return null
@@ -401,10 +407,7 @@ const updateWide = (scroller) => {
   const more = scroller.scrollWidth - scroller.clientWidth
   const overflows = more > EDGE_EPSILON
   holder.classList.toggle(`${WIDE}--start`, overflows && scroller.scrollLeft > EDGE_EPSILON)
-  holder.classList.toggle(
-    `${WIDE}--end`,
-    overflows && scroller.scrollLeft < more - EDGE_EPSILON
-  )
+  holder.classList.toggle(`${WIDE}--end`, overflows && scroller.scrollLeft < more - EDGE_EPSILON)
   // Only a box that scrolls is a stop for the keyboard: one that fits must not
   // add one (WCAG 2.1.1 for the first, 2.4.3 for the second).
   if (overflows) {

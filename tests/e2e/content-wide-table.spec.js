@@ -69,9 +69,18 @@ for (const width of [390, 360]) {
         const still = await page.evaluate(() => {
           const boxes = [
             ['document', document.scrollingElement],
-            ...[...document.querySelectorAll('.asp-content')].map((el, i) => [`asp-content ${i}`, el]),
-            ...[...document.querySelectorAll('.chat-bubble__content')].map((el, i) => [`bubble ${i}`, el]),
-            ...[...document.querySelectorAll('.chat-bubble__body')].map((el, i) => [`bubble body ${i}`, el]),
+            ...[...document.querySelectorAll('.asp-content')].map((el, i) => [
+              `asp-content ${i}`,
+              el,
+            ]),
+            ...[...document.querySelectorAll('.chat-bubble__content')].map((el, i) => [
+              `bubble ${i}`,
+              el,
+            ]),
+            ...[...document.querySelectorAll('.chat-bubble__body')].map((el, i) => [
+              `bubble body ${i}`,
+              el,
+            ]),
           ]
           return boxes.map(([name, el]) => {
             el.scrollLeft = 60
@@ -118,7 +127,9 @@ for (const width of [390, 360]) {
       }) => {
         await page.emulateMedia({ reducedMotion: 'reduce' })
         await open(page, theme)
-        const pageGround = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+        const pageGround = await page.evaluate(
+          () => getComputedStyle(document.body).backgroundColor
+        )
         // #bubble is inbound: its fill is a translucent wash, so the fade must
         // end in the wash composited over the surface below. #own is opaque.
         for (const region of ['bubble', 'own']) {
@@ -168,7 +179,9 @@ for (const width of [390, 360]) {
           ).toBeLessThanOrEqual(6)
 
           // And it is not the page's colour: the bubble is a surface of its own.
-          const fade = await h.evaluate((el) => el.style.getPropertyValue('--asp-content-wide-surface'))
+          const fade = await h.evaluate((el) =>
+            el.style.getPropertyValue('--asp-content-wide-surface')
+          )
           expect(fade).toMatch(/^rgb\(/)
           expect(fade).not.toBe(pageGround)
         }
@@ -223,13 +236,16 @@ for (const width of [390, 360]) {
         // Every element from the narrow table up to (not including) the
         // AspContent box: none is a stop. Read the same way on any structure.
         const stops = (until) =>
-          page.locator('#page table').nth(1).evaluate((table, untilSel) => {
-            const found = []
-            for (let n = table; n && !n.matches(untilSel); n = n.parentElement) {
-              if (n.hasAttribute('tabindex')) found.push(n.tagName)
-            }
-            return found
-          }, until)
+          page
+            .locator('#page table')
+            .nth(1)
+            .evaluate((table, untilSel) => {
+              const found = []
+              for (let n = table; n && !n.matches(untilSel); n = n.parentElement) {
+                if (n.hasAttribute('tabindex')) found.push(n.tagName)
+              }
+              return found
+            }, until)
         expect(await page.locator('#page table').nth(1).innerText()).toContain('A')
         expect(await stops('.asp-content')).toEqual([])
         // Positive control: the same walk, run on past the AspContent box,
@@ -288,8 +304,8 @@ test.describe('behaviour: re-wrap and theme', () => {
     await open(page, 'light')
     const read = () =>
       page.evaluate(() =>
-        [...document.querySelectorAll('.asp-content__wide:not(.asp-content__wide--code)')].map((el) =>
-          el.style.getPropertyValue('--asp-content-wide-surface')
+        [...document.querySelectorAll('.asp-content__wide:not(.asp-content__wide--code)')].map(
+          (el) => el.style.getPropertyValue('--asp-content-wide-surface')
         )
       )
     const before = await read()

@@ -15,6 +15,8 @@ newest first. Each entry names the design ruling it implements.
     - An edge fade shows on the side with more. It dissolves into the surface
       the block sits on, read per block, or into a code block's own paint.
     - While a box overflows, it is a keyboard stop with a name.
+    - A cell, and code in it, breaks between words only, so a table made wide
+      by its identifiers scrolls instead of squeezing.
     - It moves from the system_3 console (`useWideBlocks`, and the corpus
       page's own build), whose copies retire with the next pin bump.
   - **AspChatBubble.** Table cells, and code inside them, break between words

@@ -674,6 +674,9 @@ itself, so it gets only the holder (`.asp-content__wide--code`).
   `class` flips on `<html>`.
 - **Scope.** Only the `v-html` subtree is wrapped, never a node Vue patches itself, so the
   `type="code"` body keeps its own scroll and gets no fade.
+- **Cells break at words.** A cell, and code in it, takes `overflow-wrap: normal`. Inline code
+  elsewhere breaks anywhere (#9770), and so does a chat bubble's text; a cell that took either
+  could shrink below its longest word, and a wide table then squeezed instead of scrolling.
 
 This replaces the system_3 console's `useWideBlocks` and the corpus page's own build, which
 retire with the consumer's next pin bump.

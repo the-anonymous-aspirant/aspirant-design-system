@@ -473,7 +473,9 @@ let tipListening = false
 // On touch a tap navigates the card and no tooltip is drawn: the caption and
 // the detail page carry the figures there (§3.122 P8, c93193).
 const canHover = () =>
-  typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(hover: hover)').matches
+  typeof window !== 'undefined' &&
+  !!window.matchMedia &&
+  window.matchMedia('(hover: hover)').matches
 
 const hideTip = () => {
   if (tipEl) tipEl.style.visibility = 'hidden'

@@ -26,6 +26,7 @@ const hoverSlot = async (page, id, i, n = 7) => {
   // Enter from outside the canvas, as the probe did, then settle on the slot.
   await page.mouse.move(b.x + x, b.y - 30)
   await page.mouse.move(b.x + x, b.y + b.height / 2, { steps: 4 })
+  b.pointer = { x: b.x + x, y: b.y + b.height / 2 }
   return b
 }
 
@@ -41,7 +42,14 @@ const tipState = (page) =>
       count: nodes.length,
       visible: cs.visibility === 'visible',
       lines: [...el.children].map((c) => c.textContent),
-      box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height },
+      box: {
+        left: r.left,
+        top: r.top,
+        right: r.right,
+        bottom: r.bottom,
+        width: r.width,
+        height: r.height,
+      },
       clientWidth: document.documentElement.clientWidth,
       clientHeight: document.documentElement.clientHeight,
       parentIsBody: el.parentElement === document.body,
@@ -70,7 +78,9 @@ for (const theme of ['light', 'dark']) {
   test.describe(`behaviour (${theme})`, () => {
     test.use({ viewport: { width: 1440, height: 900 } })
 
-    test('hovering a slot shows the whole tooltip, both series lines, past the 48px canvas', async ({ page }) => {
+    test('hovering a slot shows the whole tooltip, both series lines, past the 48px canvas', async ({
+      page,
+    }) => {
       await open(page, theme)
       const canvas = await hoverSlot(page, 'paired', 3)
       await expect.poll(async () => (await tipState(page)).visible).toBe(true)
@@ -119,7 +129,9 @@ for (const theme of ['light', 'dark']) {
       expect((await tipState(page)).count).toBe(2)
     })
 
-    test("at the viewport's right edge it is clamped, and the page does not scroll sideways", async ({ page }) => {
+    test("at the viewport's right edge it is clamped, and the page does not scroll sideways", async ({
+      page,
+    }) => {
       await open(page, theme)
       await hoverSlot(page, 'edge', 6)
       await expect.poll(async () => (await tipState(page)).visible).toBe(true)
@@ -137,9 +149,16 @@ for (const theme of ['light', 'dark']) {
       await page.mouse.move(2, 2)
       await expect.poll(async () => (await tipState(page)).visible).toBe(false)
 
-      await hoverSlot(page, 'paired', 3)
+      const { pointer } = await hoverSlot(page, 'paired', 3)
       await expect.poll(async () => (await tipState(page)).visible).toBe(true)
-      await page.evaluate(() => window.scrollBy(0, 40))
+      // A scroll small enough that the canvas stays under the pointer: only the
+      // scroll listener can hide the node here, not Chart.js's pointer leave.
+      await page.evaluate(() => window.scrollBy(0, 4))
+      const under = await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x, y)?.closest('#paired canvas') !== null,
+        [pointer.x, pointer.y]
+      )
+      expect(under).toBe(true)
       await expect.poll(async () => (await tipState(page)).visible).toBe(false)
     })
 
@@ -153,7 +172,24 @@ for (const theme of ['light', 'dark']) {
       // Control: the tooltip's centre is over the paired card's link, so a
       // tooltip that took the click would stop this navigation.
       const link = await page.locator('#paired').boundingBox()
-      expect(cx > link.x && cx < link.x + link.width && cy > link.y && cy < link.y + link.height).toBe(true)
+      expect(
+        cx > link.x && cx < link.x + link.width && cy > link.y && cy < link.y + link.height
+      ).toBe(true)
+      // The node is drawn at that point, and hit testing passes through it to the card.
+      const hit = await page.evaluate(
+        ([x, y, sel]) => {
+          const el = document.elementFromPoint(x, y)
+          const node = document.querySelector(sel)
+          const r = node.getBoundingClientRect()
+          return {
+            nodeCoversPoint: x > r.left && x < r.right && y > r.top && y < r.bottom,
+            hitIsNode: !!el && !!el.closest(sel),
+            hitInLink: !!el && !!el.closest('#paired'),
+          }
+        },
+        [cx, cy, TIP]
+      )
+      expect(hit).toEqual({ nodeCoversPoint: true, hitIsNode: false, hitInLink: true })
       await page.mouse.click(cx, cy)
       await expect(page).toHaveURL(/#open-paired$/)
     })
@@ -173,13 +209,19 @@ for (const theme of ['light', 'dark']) {
 test.describe('behaviour: 390, touch', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
-  test('under (hover: none) a tap navigates and draws no tooltip, DOM or canvas', async ({ page }) => {
+  test('under (hover: none) a tap navigates and draws no tooltip, DOM or canvas', async ({
+    page,
+  }) => {
     await open(page, 'light')
     // Control: this context really is a no-hover device.
     expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true)
     // The canvas tooltip is off on the sparkline here too, so nothing paints
-    // inside the 48px either.
-    expect(await page.evaluate(() => window.__chartTooltip('paired'))).toEqual({ enabled: false, external: true })
+    // inside the 48px either. Its positive control, the same slot drawing a
+    // node under `(hover: hover)` at 390, is in the next describe.
+    expect(await page.evaluate(() => window.__chartTooltip('paired'))).toEqual({
+      enabled: false,
+      external: true,
+    })
     const canvas = page.locator('#paired canvas')
     await canvas.scrollIntoViewIfNeeded()
     await canvas.tap()
@@ -191,7 +233,19 @@ test.describe('behaviour: 390, touch', () => {
 test.describe('behaviour: 390, mouse', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
-  test('at 390 the edge tooltip is clamped and the page does not scroll sideways', async ({ page }) => {
+  test('positive control for the touch test: the same slot at 390 draws the node under (hover: hover)', async ({
+    page,
+  }) => {
+    await open(page, 'light')
+    expect(await page.evaluate(() => matchMedia('(hover: hover)').matches)).toBe(true)
+    await hoverSlot(page, 'paired', 3)
+    await expect.poll(async () => (await tipState(page)).visible).toBe(true)
+    expect((await tipState(page)).lines).toEqual(PAIRED_SLOT3)
+  })
+
+  test('at 390 the edge tooltip is clamped and the page does not scroll sideways', async ({
+    page,
+  }) => {
     await open(page, 'dark')
     await hoverSlot(page, 'edge', 6)
     await expect.poll(async () => (await tipState(page)).visible).toBe(true)
@@ -206,10 +260,15 @@ test.describe('behaviour: 390, mouse', () => {
 test.describe('guard: regular and compact keep the canvas tooltip', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('Chart.js resolves the canvas tooltip on them, and hovering draws no DOM node', async ({ page }) => {
+  test('Chart.js resolves the canvas tooltip on them, and hovering draws no DOM node', async ({
+    page,
+  }) => {
     await open(page, 'light')
     for (const id of ['regular', 'compact']) {
-      expect(await page.evaluate((i) => window.__chartTooltip(i), id)).toEqual({ enabled: true, external: false })
+      expect(await page.evaluate((i) => window.__chartTooltip(i), id)).toEqual({
+        enabled: true,
+        external: false,
+      })
       await hoverSlot(page, id, 3)
     }
     expect((await tipState(page)).count).toBe(0)

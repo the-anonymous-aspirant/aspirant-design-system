@@ -112,7 +112,10 @@ export const fillTooltipNode = (el, { title, lines, paint }) => {
     el.appendChild(div)
   }
   title.forEach((t, i) =>
-    row(t, { fontWeight: '700', marginBottom: i === title.length - 1 && lines.length ? '6px' : '0' })
+    row(t, {
+      fontWeight: '700',
+      marginBottom: i === title.length - 1 && lines.length ? '6px' : '0',
+    })
   )
   lines.forEach((l, i) => row(l, i ? { marginTop: '2px' } : null))
 }

@@ -24,7 +24,10 @@ const PAIRED = {
     { label: 'done', data: [3, 5, 4, 3, 4, 6, 3] },
   ],
 }
-const SINGLE = { labels: DAYS, datasets: [{ label: 'agent turns', data: [12, 18, 9, 14, 21, 16, 11] }] }
+const SINGLE = {
+  labels: DAYS,
+  datasets: [{ label: 'agent turns', data: [12, 18, 9, 14, 21, 16, 11] }],
+}
 const STOCK = { labels: DAYS, datasets: [{ label: 'backlog', data: [40, 41, 43, 44, 42, 45, 44] }] }
 
 const card = (id, chartProps, show = ref(true)) =>
@@ -40,7 +43,11 @@ createApp({
     const pairedShown = ref(true)
     return () =>
       h('div', [
-        h('button', { id: 'unmount', type: 'button', onClick: () => (pairedShown.value = false) }, 'unmount'),
+        h(
+          'button',
+          { id: 'unmount', type: 'button', onClick: () => (pairedShown.value = false) },
+          'unmount'
+        ),
         h('div', { class: 'grid' }, [
           card('paired', { variant: 'sparkline', data: PAIRED, pairedFlow: true }, pairedShown),
           card('single', { variant: 'sparkline', data: SINGLE }),
@@ -48,7 +55,9 @@ createApp({
           card('regular', { variant: 'regular', data: SINGLE }),
           card('compact', { variant: 'compact', data: SINGLE }),
         ]),
-        h('div', { class: 'edge' }, [card('edge', { variant: 'sparkline', data: PAIRED, pairedFlow: true })]),
+        h('div', { class: 'edge' }, [
+          card('edge', { variant: 'sparkline', data: PAIRED, pairedFlow: true }),
+        ]),
         h('div', { class: 'spacer' }),
       ])
   },

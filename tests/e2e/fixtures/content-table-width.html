@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AspContent: how wide an overflowing table is (system_3 #14514)</title>
+<script>
+  if (new URLSearchParams(location.search).get('theme') === 'dark')
+    document.documentElement.setAttribute('data-theme', 'dark')
+</script>
+<style>
+  /* The page surface and ink a real page pairs, so the page fade resolves
+     against a real colour. Padding as a phone page has; the column is the
+     viewport, which the spec sets to 390 and 360. */
+  body { margin: 0; padding: 16px; background: var(--surface-page); color: var(--text-body); }
+  ul { margin: 0; padding: 0; list-style: none; }
+  section + section { margin-top: 24px; }
+</style>
+<div id="app"></div>
+<script type="module" src="./content-table-width.js"></script>

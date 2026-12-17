@@ -687,6 +687,22 @@ itself, so it gets only the holder (`.asp-content__wide--code`).
 - **Cells break at words.** A cell, and code in it, takes `overflow-wrap: normal`. Inline code
   elsewhere breaks anywhere (#9770), and so does a chat bubble's text; a cell that took either
   could shrink below its longest word, and a wide table then squeezed instead of scrolling.
+- **An overflowing table takes its cells' width** (§3.162 Decision 7, amended by system_3
+  #14513; built by #14514). Once a table's default layout is wider than its box, the browser
+  settles it at its minimum width, and a long cell stacks a word or two per line. So the
+  scroller gets `.asp-content__wide-scroll--spread`: the table is `width: max-content`, and
+  each cell is as wide as its content on one line, up to `min(30ch, the box)`, wrapping there.
+  - **Only a table that overflows.** The test is made on the default layout, with the class
+    off, so a table that fits keeps full width, no scroll and no stop, and one that fits again
+    after its box widens goes back to that.
+  - **A word longer than the cap.** Chromium lets a cell's `max-width` cut below its longest
+    word, which then spills into the next column. A cell whose content overflows its box once
+    the class is on is marked `.asp-content__cell--word` and loses the cap, so the word stays
+    whole and widens its column. Code with spaces wraps at the cap, like prose.
+  - **When.** On render, resize and font load, never on scroll: taking the class off shrinks
+    the table and clamps `scrollLeft`, so the reader's place is saved and put back. The box
+    width reaches the CSS as `--asp-content-cell-cap`, not through `container-type`, whose
+    containment would drop the table from a shrink-to-fit bubble's width.
 
 This replaces the system_3 console's `useWideBlocks` and the corpus page's own build, which
 retire with the consumer's next pin bump.

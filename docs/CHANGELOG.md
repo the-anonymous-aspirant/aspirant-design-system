@@ -6,6 +6,20 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspContent: an overflowing table takes its cells' width, 30ch a cell**
+  (system_3 #14514; §3.162 Decision 7 as amended by #14513).
+  - Once a table's default layout is wider than its box, each cell is as wide
+    as its content on one line, up to `min(30ch, the box)`, and wraps there.
+    At 390, #14508's wide table goes from 711px with a four-line tallest row
+    to 1046px with a two-line one.
+  - A table that fits keeps full width, with no scroll and no keyboard stop.
+    The test is made on the default layout, so a table that fits again after
+    its box widens goes back to it.
+  - A cell holding one word longer than the cap keeps the word whole and
+    widens its column. Code with spaces wraps at the cap.
+  - Fades, the surface they read, the keyboard stop and its label are
+    unchanged. A resize or font load re-measures and keeps the reader's place.
+
 - **AspBarChart: the sparkline's tooltip is whole** (system_3 #14524; design
   ack c93193 on #14504, §3.53, §3.66g, P8).
   - The `sparkline` variant draws its hover tooltip as a DOM node through

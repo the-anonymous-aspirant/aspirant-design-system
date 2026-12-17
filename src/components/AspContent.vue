@@ -720,6 +720,20 @@ onBeforeUnmount(disconnectWide)
   text-align: left;
 }
 
+/*
+ * A cell, and code in it, breaks between words only (system_3 #14508). Inline
+ * code elsewhere breaks anywhere (below), and so does a chat bubble's text; a
+ * cell that took either could shrink below its longest word, so a table made
+ * wide by its identifiers squeezed to fit instead of scrolling in its own box
+ * (§3.162 Decision 7). Declared here so it holds whatever the cell inherits.
+ */
+.asp-content__prose :deep(th),
+.asp-content__prose :deep(td),
+.asp-content__prose :deep(th code),
+.asp-content__prose :deep(td code) {
+  overflow-wrap: normal;
+}
+
 /* --- wide blocks (§3.162 Decision 7) --------------------------------------- */
 /*
  * A table or a fenced block wider than its column scrolls in its own box, and

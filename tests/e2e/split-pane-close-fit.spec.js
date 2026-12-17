@@ -41,6 +41,14 @@ for (const width of [1280, 390, 360]) {
         expect(f.over, `${region}: the pane is wider than its box`).toBeLessThanOrEqual(0)
         expect(f.scrollLeft, `${region}: the pane scrolled sideways`).toBe(0)
       }
+      // The page itself, read back the same way (the done-when's wording).
+      const pageScroll = await page.evaluate(() => {
+        const el = document.scrollingElement
+        el.scrollLeft = 40
+        return { over: el.scrollWidth - el.clientWidth, scrollLeft: el.scrollLeft }
+      })
+      expect(pageScroll.over, 'the page is wider than the viewport').toBeLessThanOrEqual(0)
+      expect(pageScroll.scrollLeft, 'the page scrolled sideways').toBe(0)
     })
   }
 }

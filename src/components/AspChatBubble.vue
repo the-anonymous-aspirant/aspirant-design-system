@@ -220,8 +220,9 @@ const isOwn = computed(() => props.kind === 'operator' || props.kind === 'user')
  * let it shrink below its longest word: a wide table squeezed every word to
  * fit the bubble and AspContent's wide-table scroller never engaged. With
  * `normal` the table outgrows the bubble and scrolls in its own box (§3.162
- * Decision 7). AspContent gives inline code `anywhere` of its own, so code in a
- * cell is reset too; inline code outside a table keeps it.
+ * Decision 7). AspContent declares the same for the tables it renders; this
+ * rule holds it for any table slotted into a bubble directly. Code in a cell
+ * is reset too; inline code outside a table keeps `anywhere`.
  */
 .chat-bubble__content :deep(th),
 .chat-bubble__content :deep(td),

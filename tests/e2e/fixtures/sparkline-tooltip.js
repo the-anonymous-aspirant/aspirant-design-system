@@ -73,3 +73,19 @@ window.__chartTooltip = (id) => {
   const t = chart.options.plugins.tooltip
   return { enabled: t.enabled !== false, external: typeof t.external === 'function' }
 }
+
+// Where Chart.js's own tooltip model sits against the canvas, for the
+// evidence's before side: a canvas tooltip taller than its canvas is clipped.
+window.__canvasTooltipBox = (id) => {
+  const canvas = document.querySelector(`#${id} canvas`)
+  const chart = canvas && Chart.getChart(canvas)
+  if (!chart || !chart.tooltip) return null
+  const t = chart.tooltip
+  return {
+    opacity: t.opacity,
+    top: Math.round(t.y),
+    bottom: Math.round(t.y + t.height),
+    canvasHeight: Math.round(canvas.getBoundingClientRect().height),
+    lines: [...(t.title || []), ...(t.body || []).flatMap((b) => b.lines)],
+  }
+}

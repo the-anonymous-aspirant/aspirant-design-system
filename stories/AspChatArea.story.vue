@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import AspChatArea from '../src/components/AspChatArea.vue'
 import AspChatBubble from '../src/components/AspChatBubble.vue'
 import AspCard from '../src/components/AspCard.vue'
+import AspContent from '../src/components/AspContent.vue'
 
 // Interleaved on purpose: comment, transcript, comment, transcript. A demo
 // whose comments all sorted after the transcript would look correct under a
@@ -138,6 +139,14 @@ const LONG_THREAD = Array.from({ length: 120 }, (_, i) => ({
   body: `Turn ${i + 1} of a long transcript.`,
   timestamp: '',
 }))
+
+// A message carrying a table wider than the bubble (system_3 #14508).
+const BUBBLE_TABLE = `Red rows this week:
+
+| Metric | Window | Observed | Disposition | Owner |
+| --- | --- | --- | --- | --- |
+| \`verify_queue_wait_seconds\` | trailing seven days | 1,284 seconds | accepted with re-band | aspirant_engineer |
+| attestation_drift_count | trailing day | three | fix filed under the standing epic | system_3_manager |`
 </script>
 
 <template>
@@ -283,6 +292,22 @@ const LONG_THREAD = Array.from({ length: 120 }, (_, i) => ({
           </AspChatBubble>
           <AspChatBubble kind="tool" sender="bash · tool call" timestamp="10:03" collapsed>
             Collapsed — a muted one-line summary; click to expand this body.
+          </AspChatBubble>
+        </ul>
+      </div>
+    </Variant>
+
+    <Variant title="A wide table in a bubble (scrolls in its own box)">
+      <!-- system_3 #14508: cells break between words only, so the table
+           outgrows the bubble and AspContent's scroller engages; the fade
+           dissolves into the bubble, not the page. Narrow the canvas to 390. -->
+      <div style="background: var(--surface-card); padding: 12px; border-radius: 8px; max-width: 390px">
+        <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+          <AspChatBubble kind="agent" sender="aspirant_engineer" timestamp="10:00">
+            <AspContent :content="BUBBLE_TABLE" type="markdown" :max-height="null" />
+          </AspChatBubble>
+          <AspChatBubble kind="operator" sender="operator" timestamp="10:01">
+            <AspContent :content="BUBBLE_TABLE" type="markdown" :max-height="null" />
           </AspChatBubble>
         </ul>
       </div>

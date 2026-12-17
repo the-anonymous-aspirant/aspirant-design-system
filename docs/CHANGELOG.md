@@ -6,6 +6,25 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspContent: a wide table or code block scrolls in its own box; bubble
+  cells break at words; AspSplitPane's ✕ stays inside its pane** (system_3
+  #14508; §3.162 Decision 7, design ack c93013 on #14319).
+  - **AspContent.** A table or fenced block in rendered markdown that is wider
+    than its column now scrolls sideways in a box of its own, and the prose,
+    the page and `AspContent`'s own box stay still.
+    - An edge fade shows on the side with more. It dissolves into the surface
+      the block sits on, read per block, or into a code block's own paint.
+    - While a box overflows, it is a keyboard stop with a name.
+    - It moves from the system_3 console (`useWideBlocks`, and the corpus
+      page's own build), whose copies retire with the next pin bump.
+  - **AspChatBubble.** Table cells, and code inside them, break between words
+    only. Inherited `overflow-wrap: anywhere` crushed a wide table into the
+    bubble, so the scroller never engaged. Inline code outside tables keeps
+    `anywhere`.
+  - **AspSplitPane.** The ✕ control is no longer pulled past the pane's end
+    edge. At `md` and up that edge scrolled sideways by 8px (#14319 UX walk
+    P.1). The console's `split-pane.css` override can go.
+
 - **AspChart: a data-only change updates in place, with no entrance replay**
   (system_3 #14486; design-spec ruled with #14308, D2 and D3 through §3.51).
   Every prop change used to destroy the chart and build a new one, so a chart

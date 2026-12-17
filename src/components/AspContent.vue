@@ -353,16 +353,45 @@ const EDGE_EPSILON = 1
 
 const prose = ref(null)
 
-/** The first opaque background at or above `el`: what a fade dissolves into. */
-const surfaceBehind = (el) => {
-  for (let node = el; node; node = node.parentElement) {
-    const color = getComputedStyle(node).backgroundColor
-    const m = /^rgba?\(([^)]+)\)$/i.exec(color)
-    if (!m) continue
+/** A computed background as [r, g, b, a] (0-255, alpha 0-1), or null. */
+const parseColor = (color) => {
+  let m = /^rgba?\(([^)]+)\)$/i.exec(color)
+  if (m) {
     const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number)
-    if (p.length >= 3 && (p[3] ?? 1) > 0) return color
+    return p.length >= 3 ? [p[0], p[1], p[2], p[3] ?? 1] : null
   }
-  return ''
+  // A color-mix() token computes to this form in Chromium.
+  m = /^color\(srgb\s+([^)]+)\)$/i.exec(color)
+  if (m) {
+    const p = m[1].split(/[\s/]+/).filter(Boolean).map(Number)
+    return p.length >= 3 ? [p[0] * 255, p[1] * 255, p[2] * 255, p[3] ?? 1] : null
+  }
+  return null
+}
+
+/**
+ * The colour a fade over `el` must end in: the backgrounds at and above it,
+ * composited down to the first opaque one. A translucent wash (the inbound
+ * bubble's `--surface-card-inner`) alone would leave the fade see-through.
+ * Empty when nothing opaque is found, so the CSS falls back to the page.
+ */
+const surfaceBehind = (el) => {
+  const layers = []
+  for (let node = el; node; node = node.parentElement) {
+    const c = parseColor(getComputedStyle(node).backgroundColor)
+    if (!c || c[3] <= 0) continue
+    layers.push(c)
+    if (c[3] >= 1) break
+  }
+  if (!layers.length || layers[layers.length - 1][3] < 1) return ''
+  let [r, g, b] = layers.pop()
+  while (layers.length) {
+    const [lr, lg, lb, la] = layers.pop()
+    r = lr * la + r * (1 - la)
+    g = lg * la + g * (1 - la)
+    b = lb * la + b * (1 - la)
+  }
+  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`
 }
 
 /** Set the edge classes, and keyboard reach, from where `scroller` stands. */

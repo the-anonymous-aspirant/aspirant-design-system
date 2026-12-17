@@ -124,6 +124,27 @@ A fenced block still scrolls sideways instead of wrapping:
 backend.human_review_queue.subject_review_state(conn, 'task', task_id)
 \`\`\``
 
+// A table and a fenced block wider than a phone's column (§3.162 Decision 7;
+// system_3 #14508). Each scrolls in its own box while the prose stays still,
+// with an edge fade on the side that has more. The narrow table fits and adds
+// no keyboard stop.
+const WIDE_TABLE = `Two tables and a fenced block in a 390px column. The prose wraps; the wide table scrolls.
+
+| Metric | Window | Threshold | Observed | Disposition | Owner |
+| --- | --- | --- | --- | --- | --- |
+| \`verify_queue_wait_seconds\` | trailing seven days | 900 seconds | 1,284 seconds | accepted with re-band | aspirant_engineer |
+| attestation_drift_count | trailing twenty-four hours | zero | three | fix filed under the standing epic | system_3_manager |
+
+A table that fits stays as it is:
+
+| A | B |
+| --- | --- |
+| 1 | 2 |
+
+\`\`\`bash
+s3 action log --kind reconcile_checked --actor-id 204 -- s3 backlog --agent aspirant_engineer
+\`\`\``
+
 // Built by concatenation, never written contiguously: a literal closing script
 // tag in this string would terminate the `<script setup>` block itself, and
 // escaping it (`<\/script>`) trips `no-useless-escape`. Splitting after `</`
@@ -194,6 +215,12 @@ Markdown still renders **normally** around it.
     <Variant title="Long inline code in a 390px column (wraps, not scrolls)">
       <div class="phone-column">
         <AspContent :content="LONG_INLINE_CODE" type="markdown" />
+      </div>
+    </Variant>
+
+    <Variant title="Wide table and code in a 390px column (each scrolls in its own box)">
+      <div class="phone-column">
+        <AspContent :content="WIDE_TABLE" type="markdown" />
       </div>
     </Variant>
 

@@ -561,6 +561,12 @@ filtering), `filterOptions`, `loading`, `streamingId`, `modelValue`, `composerPl
 
 Props (`AspChatBubble`): `kind`, `sender`, `timestamp`, `streaming`.
 
+A bubble breaks long words anywhere (`overflow-wrap: anywhere`), so an unbroken identifier
+cannot push it past the column. Table cells, and code inside them, are the exception: they
+break between words only (system_3 #14508). Inherited `anywhere` let a cell shrink below its
+longest word, so a wide table squeezed every word to fit and `AspContent`'s wide-table scroller
+never engaged. Now the table outgrows the bubble and scrolls in its own box.
+
 **`AspComposer` — the one composer grammar** (extracted from this component; corpus
 §3.42/§3.47/§3.49). Its multi-line field is `AspTextarea` (§22, system_3 #3677) —
 Enter-to-send stays here, on the composer, since that semantic does not belong to the
@@ -649,6 +655,32 @@ both resolved code surfaces in `tests/e2e/content.spec.js`.
 Raw HTML in the body is **escaped, not passed through**: `marked` has shipped no sanitiser
 since v5 and an artifact body is written by an agent or a tool.
 
+**A wide table or fenced block scrolls in its own box** (§3.162 Decision 7; system_3 #14508,
+design ack c93013 on #14319). A block in the rendered markdown that is wider than its column
+scrolls sideways inside a box of its own, and the prose around it stays still. Neither the
+page, nor a chat bubble, nor `AspContent`'s own box scrolls sideways. After each render, each
+`table` is wrapped in a holder, `.asp-content__wide`, which does not scroll and carries the
+fades. Inside the holder is a scroller, `.asp-content__wide-scroll`. A `pre` already scrolls
+itself, so it gets only the holder (`.asp-content__wide--code`).
+- **Fades.** An edge fade shows on the side that has more and goes when that side is fully
+  scrolled, as `AspDataTable`'s matrix does. A table's fade ends in the surface behind it,
+  read per block: the bubble in a chat, a card, the page. Translucent washes are composited
+  down to the first opaque background. A code block's fade ends in the block's own paint.
+- **Keyboard.** While a box overflows, it is a keyboard stop with `tabindex="0"`,
+  `role="region"` and an `aria-label` ("Table, scrolls sideways" / "Code, scrolls sideways").
+  A block that fits adds no stop.
+- **When it updates.** The wrap re-runs when the rendered HTML changes, the edges are measured
+  again on a resize or a font load, and the surfaces are read again when `data-theme` or
+  `class` flips on `<html>`.
+- **Scope.** Only the `v-html` subtree is wrapped, never a node Vue patches itself, so the
+  `type="code"` body keeps its own scroll and gets no fade.
+- **Cells break at words.** A cell, and code in it, takes `overflow-wrap: normal`. Inline code
+  elsewhere breaks anywhere (#9770), and so does a chat bubble's text; a cell that took either
+  could shrink below its longest word, and a wide table then squeezed instead of scrolling.
+
+This replaces the system_3 console's `useWideBlocks` and the corpus page's own build, which
+retire with the consumer's next pin bump.
+
 `marked` and `highlight.js` are **optional peer dependencies** — the consuming app installs
 them. Bundling them tripled the library (85.64 kB → 262.98 kB), which is not a cost every
 consumer should pay for one renderer.
@@ -724,6 +756,11 @@ row: two panes split by the ratio with a `--space-lg` gutter, **each scrolling i
 The primary is always rendered and never re-created, so its scroll position survives an
 open → close → open cycle (AC3) — the defect the pane exists to avoid. Closed, the primary is the
 sole child and `flex:1` gives it the full width with no reserved gap (AC5).
+
+The ✕ control keeps a 44px hit area inside the pane. It is pulled up by `--space-xs` to line
+its glyph up with the card's corner, but never out past the end edge: at `md` and up the pane is
+`overflow-y: auto`, so a button 8px past its edge made the pane scroll sideways (system_3 #14508,
+#14319 P.1). `tests/e2e/split-pane-close-fit.spec.js` reads it back at 1280, 390 and 360.
 
 Contrast role is **INHERITOR** (§3.18): the container paints no background. Each pane's content
 sets its own surface (an `AspCard` for the secondary); separation comes from those surfaces and

@@ -23,7 +23,7 @@
 //     once instead of once per theme. See the <style> block for the measured
 //     ratios and for why a stock highlight.js theme is NOT vendored.
 
-import { computed, ref, watch, onMounted } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 
 // marked and highlight.js are OPTIONAL peers (package.json). A module-scope
 // `import { marked } from 'marked'` / `import hljs from 'highlight.js/lib/core'`
@@ -324,6 +324,181 @@ const bodyStyle = computed(() => {
 // unreachable for anyone not using a mouse (WCAG 2.1.1). tabindex="0" makes the
 // scroller focusable; the role/label give it a name when it is focused.
 const scrollable = computed(() => props.maxHeight !== null)
+
+// --- wide blocks (§3.162 Decision 7) ----------------------------------------
+// A table or a fenced code block wider than its column scrolls sideways in its
+// own box, and the prose around it stays still. A box with more to one side
+// shows it: an edge fade on that side, gone when that side is fully scrolled,
+// as AspDataTable's matrix scroller does (§3.119, #4529). Moved here from the
+// system_3 console (useWideBlocks.js, #10951; the corpus page's own build,
+// #10952) when the conversation became the third page to need it (system_3
+// #14508; design ack c93013 on #14319).
+//
+//   div.asp-content__wide            does not scroll; carries the two fades
+//     div.asp-content__wide-scroll   scrolls sideways (tables only)
+//       table                        untouched: full width when it fits
+//
+// A `pre` already scrolls itself (`overflow-x: auto`), so it is its own
+// scroller and gets only the holder. The fades sit above the content and stay
+// put while it scrolls, which is why the holder is a separate box.
+//
+// The blocks live in the v-html subtree, which Vue never patches node by node:
+// it replaces the whole subtree when `renderedHtml` changes. So they are
+// wrapped after each render, and only there, never in Vue's own template
+// nodes (the `type="code"` block is one of those, and is left alone).
+const WIDE = 'asp-content__wide'
+const WIDE_SCROLL = `${WIDE}-scroll`
+// 1px absorbs sub-pixel rounding at an edge, as AspDataTable's EDGE_EPSILON.
+const EDGE_EPSILON = 1
+
+const prose = ref(null)
+
+/** A computed background as [r, g, b, a] (0-255, alpha 0-1), or null. */
+const parseColor = (color) => {
+  let m = /^rgba?\(([^)]+)\)$/i.exec(color)
+  if (m) {
+    const p = m[1]
+      .split(/[\s,/]+/)
+      .filter(Boolean)
+      .map(Number)
+    return p.length >= 3 ? [p[0], p[1], p[2], p[3] ?? 1] : null
+  }
+  // A color-mix() token computes to this form in Chromium.
+  m = /^color\(srgb\s+([^)]+)\)$/i.exec(color)
+  if (m) {
+    const p = m[1]
+      .split(/[\s/]+/)
+      .filter(Boolean)
+      .map(Number)
+    return p.length >= 3 ? [p[0] * 255, p[1] * 255, p[2] * 255, p[3] ?? 1] : null
+  }
+  return null
+}
+
+/**
+ * The colour a fade over `el` must end in: the backgrounds at and above it,
+ * composited down to the first opaque one. A translucent wash (the inbound
+ * bubble's `--surface-card-inner`) alone would leave the fade see-through.
+ * Empty when nothing opaque is found, so the CSS falls back to the page.
+ */
+const surfaceBehind = (el) => {
+  const layers = []
+  for (let node = el; node; node = node.parentElement) {
+    const c = parseColor(getComputedStyle(node).backgroundColor)
+    if (!c || c[3] <= 0) continue
+    layers.push(c)
+    if (c[3] >= 1) break
+  }
+  if (!layers.length || layers[layers.length - 1][3] < 1) return ''
+  let [r, g, b] = layers.pop()
+  while (layers.length) {
+    const [lr, lg, lb, la] = layers.pop()
+    r = lr * la + r * (1 - la)
+    g = lg * la + g * (1 - la)
+    b = lb * la + b * (1 - la)
+  }
+  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`
+}
+
+/** Set the edge classes, and keyboard reach, from where `scroller` stands. */
+const updateWide = (scroller) => {
+  const holder = scroller.closest(`.${WIDE}`)
+  if (!holder) return
+  const more = scroller.scrollWidth - scroller.clientWidth
+  const overflows = more > EDGE_EPSILON
+  holder.classList.toggle(`${WIDE}--start`, overflows && scroller.scrollLeft > EDGE_EPSILON)
+  holder.classList.toggle(`${WIDE}--end`, overflows && scroller.scrollLeft < more - EDGE_EPSILON)
+  // Only a box that scrolls is a stop for the keyboard: one that fits must not
+  // add one (WCAG 2.1.1 for the first, 2.4.3 for the second).
+  if (overflows) {
+    scroller.setAttribute('tabindex', '0')
+    scroller.setAttribute('role', 'region')
+    scroller.setAttribute(
+      'aria-label',
+      scroller.tagName === 'PRE' ? 'Code, scrolls sideways' : 'Table, scrolls sideways'
+    )
+  } else {
+    scroller.removeAttribute('tabindex')
+    scroller.removeAttribute('role')
+    scroller.removeAttribute('aria-label')
+  }
+}
+
+const scrollersIn = (root) => root.querySelectorAll(`.${WIDE_SCROLL}, .${WIDE} > pre`)
+
+/** Wrap every unwrapped block under `root`, then refresh them all. Idempotent. */
+const wrapWide = (root) => {
+  if (!root) return
+  for (const block of root.querySelectorAll('table, pre')) {
+    if (block.closest(`.${WIDE}`)) continue
+    const holder = document.createElement('div')
+    holder.className = block.tagName === 'PRE' ? `${WIDE} ${WIDE}--code` : WIDE
+    block.parentElement.insertBefore(holder, block)
+    let scroller = block
+    if (block.tagName === 'TABLE') {
+      scroller = document.createElement('div')
+      scroller.className = WIDE_SCROLL
+      holder.appendChild(scroller)
+    }
+    if (scroller === block) holder.appendChild(block)
+    else scroller.appendChild(block)
+    scroller.addEventListener('scroll', () => updateWide(scroller), { passive: true })
+  }
+  refreshWide(root)
+}
+
+/** Re-read each block's surface (per block: a chat bubble is its own) and edges. */
+const refreshWide = (root) => {
+  if (!root) return
+  for (const scroller of scrollersIn(root)) {
+    const holder = scroller.closest(`.${WIDE}`)
+    const surface = surfaceBehind(holder)
+    if (surface) holder.style.setProperty('--asp-content-wide-surface', surface)
+    else holder.style.removeProperty('--asp-content-wide-surface')
+    updateWide(scroller)
+  }
+}
+
+let resized = null
+let themed = null
+const disconnectWide = () => {
+  resized?.disconnect()
+  themed?.disconnect()
+  resized = themed = null
+}
+
+// The prose node appears once the engine loads and is replaced with its
+// content on each render, so both are watched after Vue has patched the DOM.
+watch(
+  [prose, renderedHtml],
+  ([el]) => {
+    if (!el) {
+      disconnectWide()
+      return
+    }
+    wrapWide(el)
+    if (resized) return
+    if (typeof ResizeObserver !== 'undefined') {
+      resized = new ResizeObserver(() => {
+        if (prose.value) for (const s of scrollersIn(prose.value)) updateWide(s)
+      })
+      resized.observe(el)
+    }
+    // A theme flip changes the surface a fade dissolves into.
+    themed = new MutationObserver(() => refreshWide(prose.value))
+    themed.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'class'],
+    })
+  },
+  { flush: 'post' }
+)
+
+onMounted(() => {
+  // Widths measured before the web font loads are the fallback face's.
+  document.fonts?.ready.then(() => refreshWide(prose.value))
+})
+onBeforeUnmount(disconnectWide)
 </script>
 
 <template>
@@ -339,7 +514,7 @@ const scrollable = computed(() => props.maxHeight !== null)
   >
     <template v-if="resolvedType === 'markdown'">
       <!-- Rendered once the markdown engine loads. -->
-      <div v-if="libs" class="asp-content__prose" v-html="renderedHtml" />
+      <div v-if="libs" ref="prose" class="asp-content__prose" v-html="renderedHtml" />
       <!-- marked is an optional peer and is absent: degrade to readable plain
            text rather than showing nothing. -->
       <pre v-else-if="libsFailed" class="asp-content__plain">{{ content }}</pre>
@@ -546,6 +721,106 @@ const scrollable = computed(() => props.maxHeight !== null)
   padding: var(--space-2xs) var(--space-xs);
   border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
   text-align: left;
+}
+
+/*
+ * A cell, and code in it, breaks between words only (system_3 #14508). Inline
+ * code elsewhere breaks anywhere (below), and so does a chat bubble's text; a
+ * cell that took either could shrink below its longest word, so a table made
+ * wide by its identifiers squeezed to fit instead of scrolling in its own box
+ * (§3.162 Decision 7). Declared here so it holds whatever the cell inherits.
+ */
+.asp-content__prose :deep(th),
+.asp-content__prose :deep(td),
+.asp-content__prose :deep(th code),
+.asp-content__prose :deep(td code) {
+  overflow-wrap: normal;
+}
+
+/* --- wide blocks (§3.162 Decision 7) --------------------------------------- */
+/*
+ * A table or a fenced block wider than its column scrolls in its own box, and
+ * the box shows it with an edge fade on the side that has more (§3.119's matrix
+ * fade). The script wraps the blocks after each render; see the note there.
+ * The wrappers sit in the v-html subtree, so these rules reach them with
+ * `:deep`. The holder does not scroll and carries the fades; the scroller in
+ * it does. The fade dissolves into `--asp-content-wide-surface`, the block's
+ * own surface read in the script (a chat bubble, a card, the page), with the
+ * page as the fallback.
+ */
+.asp-content__prose :deep(.asp-content__wide) {
+  position: relative;
+  max-width: 100%;
+}
+.asp-content__prose :deep(.asp-content__wide-scroll) {
+  max-width: 100%;
+  overflow-x: auto;
+  /* A sideways drag that reaches the end stops there, and does not become the
+     browser's back gesture or move the page. */
+  overscroll-behavior-x: contain;
+}
+.asp-content__prose :deep(.asp-content__wide > pre) {
+  overscroll-behavior-x: contain;
+}
+.asp-content__prose :deep(.asp-content__wide-scroll:focus-visible),
+.asp-content__prose :deep(.asp-content__wide > pre:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+.asp-content__prose :deep(.asp-content__wide)::before,
+.asp-content__prose :deep(.asp-content__wide)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 2.5rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+.asp-content__prose :deep(.asp-content__wide)::before {
+  left: 0;
+  background: linear-gradient(
+    to right,
+    var(--asp-content-wide-surface, var(--surface-page)),
+    transparent
+  );
+}
+.asp-content__prose :deep(.asp-content__wide)::after {
+  right: 0;
+  background: linear-gradient(
+    to left,
+    var(--asp-content-wide-surface, var(--surface-page)),
+    transparent
+  );
+}
+/* A code block paints its own surface (below), so its text dissolves into that
+   paint, not into the page around the block: a page-coloured fade over the
+   dark block would read as a light band. Two layers, the same two tokens the
+   block composites, keep the edge exact in both themes. The fade's corners
+   follow the block's. */
+.asp-content__prose :deep(.asp-content__wide--code)::before {
+  background:
+    linear-gradient(to right, var(--surface-card-inner), transparent),
+    linear-gradient(to right, var(--surface-card), transparent);
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+.asp-content__prose :deep(.asp-content__wide--code)::after {
+  background:
+    linear-gradient(to left, var(--surface-card-inner), transparent),
+    linear-gradient(to left, var(--surface-card), transparent);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+.asp-content__prose :deep(.asp-content__wide--start)::before,
+.asp-content__prose :deep(.asp-content__wide--end)::after {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .asp-content__prose :deep(.asp-content__wide)::before,
+  .asp-content__prose :deep(.asp-content__wide)::after {
+    transition: none;
+  }
 }
 
 /* --- code (paints) -------------------------------------------------------- */

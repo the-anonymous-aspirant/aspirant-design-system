@@ -202,7 +202,11 @@ watch(
   /* 44px hit area per WCAG 2.5.8 without a 44px glyph. */
   min-width: 44px;
   min-height: 44px;
-  margin: calc(var(--space-xs) * -1) calc(var(--space-xs) * -1) 0 0;
+  /* Pulled up only, never out (system_3 #14508; #14319 UX walk P.1; D11). A
+     pull past the end edge put the button 8px outside the pane, and the pane,
+     `overflow-y: auto` at md and up, then scrolled sideways (served: scrollWidth
+     389 in clientWidth 381). The top pull scrolls nothing and is kept. */
+  margin: calc(var(--space-xs) * -1) 0 0 0;
   padding: var(--space-xs);
   background: none;
   /* Inherits the ambient ink — a colour here would make the container a setter. */

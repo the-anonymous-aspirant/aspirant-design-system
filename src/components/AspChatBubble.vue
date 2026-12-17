@@ -214,6 +214,22 @@ const isOwn = computed(() => props.kind === 'operator' || props.kind === 'user')
   overflow-wrap: anywhere;
 }
 
+/*
+ * A table cell breaks between words only (system_3 #14508; design ack c93013
+ * on #14319, item 3). A cell inherited `anywhere` from the rule above, which
+ * let it shrink below its longest word: a wide table squeezed every word to
+ * fit the bubble and AspContent's wide-table scroller never engaged. With
+ * `normal` the table outgrows the bubble and scrolls in its own box (§3.162
+ * Decision 7). AspContent gives inline code `anywhere` of its own, so code in a
+ * cell is reset too; inline code outside a table keeps it.
+ */
+.chat-bubble__content :deep(th),
+.chat-bubble__content :deep(td),
+.chat-bubble__content :deep(th code),
+.chat-bubble__content :deep(td code) {
+  overflow-wrap: normal;
+}
+
 .chat-bubble__time {
   display: block;
   /* Derives from currentColor, so it follows whichever ink the bubble set

@@ -6,6 +6,18 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspBarChart: the sparkline's tooltip is whole** (system_3 #14524; design
+  ack c93193 on #14504, §3.53, §3.66g, P8).
+  - The `sparkline` variant draws its hover tooltip as a DOM node through
+    Chart.js's `external` hook, instead of on its 48px canvas, which cut off
+    the second series line on a paired card.
+  - The lines and tokens are the same as before. It is fixed above the
+    neighbouring cards, clamped inside the viewport, `pointer-events: none`
+    and `aria-hidden`.
+  - It shows only for a pointer that can hover, and hides on leave and on
+    scroll.
+  - `regular` and `compact` are unchanged.
+
 - **AspContent: a wide table or code block scrolls in its own box; bubble
   cells break at words; AspSplitPane's ✕ stays inside its pane** (system_3
   #14508; §3.162 Decision 7, design ack c93013 on #14319).

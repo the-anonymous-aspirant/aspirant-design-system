@@ -146,6 +146,16 @@ Chart.js v4 wrapper — pre-configures series colors from the `--chart-series-1.
 
 **Updates (system_3 #14486).** A change to `data` alone updates the existing chart in place, with no animation (`chart.update('none')`): the bars or points move to their new values in one frame and keep the palette theming a rebuild would give them. A chart that re-reads on a timer is a live reading, and its caption already states the new values, so neither an entrance replay nor a tween may draw anything else. Any other change rebuilds the chart, as before: `type`, `options`, `height`, `plugins`, and a theme flip. First paint still plays Chart.js's entrance, unless `prefers-reduced-motion` is set or the consumer passes `animation: false`.
 
+**The sparkline's tooltip is a DOM node (system_3 #14524).** `AspBarChart`'s `sparkline` variant is 48px tall, and a tooltip painted on that canvas was cut off: a paired card lost its second series line. The variant now turns the canvas tooltip off and draws the same lines (`x:`, then one line per series) through Chart.js's `plugins.tooltip.external` hook.
+- **The node:** one per chart, fixed on `<body>` at `--z-index-tooltip`, so it runs past the canvas and the card and sits above neighbouring cards. It is removed when the chart unmounts.
+- **Paint:** the canvas tooltip's tokens: `--surface-card` ground, derived ink, 1px axis-line border, 10px padding, 8px corners, the chart font.
+- **Place:** above the hovered point, or below it when there is no room above. It is clamped 8px inside the viewport, so it never adds a sideways scroll.
+- **Pointer and visibility:**
+  - `pointer-events: none`, so a click on a linked card still navigates.
+  - It is `aria-hidden`: the canvas's name and the card's caption carry the figures.
+  - It shows only under `(hover: hover)`. It hides on pointer leave and on any scroll.
+- **Not changed:** `regular` and `compact` keep the canvas tooltip.
+
 Props: `type` (line | bar | pie | doughnut | scatter), `data`, `options` (deep-merged over defaults), `height` (number px or CSS length), `ariaLabel` (canvas `role="img"` text alternative).
 
 Datasets that omit their own colors are auto-assigned from the palette (by dataset for cartesian charts, by slice for pie/doughnut). Respects `prefers-reduced-motion`.

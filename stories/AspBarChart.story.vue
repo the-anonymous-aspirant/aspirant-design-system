@@ -53,6 +53,18 @@ const flowData = {
     { label: 'done', data: done.map((v) => -v) },
   ],
 }
+
+// system_3 #14524: the paired flow as TASK FLOW draws it (both series positive,
+// overlaid as lines), over a week of day slots. Hovering a slot shows the DOM
+// tooltip: `x:`, then one line per series, whole, past the 48px canvas.
+const weekDays = ['11 Dec', '12 Dec', '13 Dec', '14 Dec', '15 Dec', '16 Dec', '17 Dec']
+const pairedWeek = {
+  labels: weekDays,
+  datasets: [
+    { label: 'created', data: [4, 6, 3, 1, 5, 7, 2] },
+    { label: 'done', data: [3, 5, 4, 3, 4, 6, 3] },
+  ],
+}
 </script>
 
 <template>
@@ -200,6 +212,41 @@ const flowData = {
             <span style="color: var(--chart-series-2);">4 done</span>
           </p>
           <AspBarChart variant="sparkline" :data="flowData" aria-label="Tasks created versus done per hour, last 24 hours" />
+        </AspCard>
+      </div>
+    </Variant>
+
+    <Variant title="Sparkline with two series (hover a slot: the tooltip is whole)">
+      <div
+        style="
+          padding: 16px;
+          background: var(--surface-page);
+          display: grid;
+          grid-template-columns: repeat(3, 240px);
+          gap: 16px;
+        "
+      >
+        <AspCard v-for="n in 3" :key="n">
+          <p
+            style="
+              color: var(--text-muted);
+              text-transform: uppercase;
+              font-size: var(--text-xs);
+              margin: 0;
+            "
+          >
+            task flow (7d)
+          </p>
+          <p style="margin: 4px 0 8px">
+            <span style="color: var(--chart-series-1)">28 created</span> ·
+            <span style="color: var(--chart-series-2)">28 done</span>
+          </p>
+          <AspBarChart
+            variant="sparkline"
+            :data="pairedWeek"
+            paired-flow
+            aria-label="Tasks created and done per day, last 7 days"
+          />
         </AspCard>
       </div>
     </Variant>

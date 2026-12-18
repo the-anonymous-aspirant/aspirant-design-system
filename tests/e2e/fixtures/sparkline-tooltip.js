@@ -9,6 +9,9 @@
 //   #edge     two series, flush with the viewport's right edge
 //   #regular, #compact  the other variants: they keep the canvas tooltip
 // `#unmount` removes #paired's chart.
+// `window.__rebuild()` hands #paired a fresh `options` object with the same
+// content, as a consumer that builds options inline does on every render
+// (#14540). AspChart destroys the chart and builds a new one.
 import Chart from 'chart.js/auto'
 import { createApp, h, ref } from 'vue'
 
@@ -41,6 +44,10 @@ const card = (id, chartProps, show = ref(true)) =>
 createApp({
   setup() {
     const pairedShown = ref(true)
+    const pairedOptions = ref({})
+    window.__rebuild = () => {
+      pairedOptions.value = {}
+    }
     return () =>
       h('div', [
         h(
@@ -49,7 +56,11 @@ createApp({
           'unmount'
         ),
         h('div', { class: 'grid' }, [
-          card('paired', { variant: 'sparkline', data: PAIRED, pairedFlow: true }, pairedShown),
+          card(
+            'paired',
+            { variant: 'sparkline', data: PAIRED, pairedFlow: true, options: pairedOptions.value },
+            pairedShown
+          ),
           card('single', { variant: 'sparkline', data: SINGLE }),
           card('stock', { variant: 'sparkline', data: STOCK, encoding: 'position' }),
           card('regular', { variant: 'regular', data: SINGLE }),
@@ -62,6 +73,13 @@ createApp({
       ])
   },
 }).mount('#app')
+
+// The live Chart.js instance's id: it changes when the chart is rebuilt.
+window.__chartId = (id) => {
+  const canvas = document.querySelector(`#${id} canvas`)
+  const chart = canvas && Chart.getChart(canvas)
+  return chart ? chart.id : null
+}
 
 // What Chart.js RESOLVED for a card's tooltip, read off the live instance: the
 // guard that `regular` and `compact` keep the canvas tooltip reads the render,

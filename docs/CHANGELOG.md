@@ -6,6 +6,14 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspBarChart: the sparkline's tooltip hides when its chart is rebuilt**
+  (system_3 #14540; design ack c93193 on #14504).
+  - `AspChart` rebuilds the chart on any change to `options`, `height` or
+    `plugins`, and on a theme flip. A chart rebuilt under the pointer left the
+    tooltip node showing after the pointer left, until a scroll.
+  - The node now hides whenever its chart is destroyed, whatever the consumer
+    passes. A consumer that builds `options` inline no longer strands it.
+
 - **AspContent: an overflowing table takes its cells' width, 30ch a cell**
   (system_3 #14514; §3.162 Decision 7 as amended by #14513).
   - Once a table's default layout is wider than its box, each cell is as wide

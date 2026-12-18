@@ -153,7 +153,7 @@ Chart.js v4 wrapper — pre-configures series colors from the `--chart-series-1.
 - **Pointer and visibility:**
   - `pointer-events: none`, so a click on a linked card still navigates.
   - It is `aria-hidden`: the canvas's name and the card's caption carry the figures.
-  - It shows only under `(hover: hover)`. It hides on pointer leave and on any scroll.
+  - It shows only under `(hover: hover)`. It hides on pointer leave, on any scroll, and whenever its chart is destroyed: an `options`, `height` or `plugins` change, or a theme flip, rebuilds the chart (system_3 #14540).
 - **Not changed:** `regular` and `compact` keep the canvas tooltip.
 
 Props: `type` (line | bar | pie | doughnut | scatter), `data`, `options` (deep-merged over defaults), `height` (number px or CSS length), `ariaLabel` (canvas `role="img"` text alternative).

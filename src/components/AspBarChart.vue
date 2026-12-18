@@ -518,6 +518,14 @@ const renderTip = ({ chart, tooltip }) => {
   }
 }
 
+// AspChart destroys the chart and builds a new one on any change to its
+// options, height or plugins, and on a theme flip. A chart rebuilt under the
+// pointer has no active point, so on leave Chart.js sees no change and never
+// calls `external` with opacity 0: the node stayed until a scroll (system_3
+// #14540; 23 of 23 Health charts when that page passed fresh options on every
+// render). The chart's own teardown hides it instead, whatever the consumer passes.
+const tipPlugin = { id: 'aspSparklineTip', beforeDestroy: hideTip }
+
 const chartOptions = computed(() => {
   const p = paint.value
   const preset = isLineMark.value
@@ -614,6 +622,7 @@ const chartOptions = computed(() => {
 // The plugin is passed per-instance rather than registered globally, so a host
 // app that also uses plain AspChart is unaffected by this component's existence.
 const chartPlugins = computed(() => [
+  ...(props.variant === 'sparkline' ? [tipPlugin] : []),
   ...(typeof props.threshold === 'number' ? [thresholdPlugin] : []),
   ...(props.markExtremes ? [extremesPlugin] : []),
   // §3.66g (#4127): flowEndLabelPlugin no longer wired on the paired-flow

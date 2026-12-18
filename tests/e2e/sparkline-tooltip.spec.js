@@ -162,6 +162,47 @@ for (const theme of ['light', 'dark']) {
       await expect.poll(async () => (await tipState(page)).visible).toBe(false)
     })
 
+    // #14540: a rebuild under the pointer left a new chart with no active
+    // point, so on leave Chart.js saw no change and never called `external`
+    // with opacity 0. The node stayed visible until a scroll.
+    for (const [cause, rebuild] of [
+      ['a fresh options object', (page) => page.evaluate(() => window.__rebuild())],
+      [
+        'a theme flip',
+        (page, theme) =>
+          page.evaluate((t) => {
+            document.documentElement.setAttribute('data-theme', t === 'dark' ? 'light' : 'dark')
+          }, theme),
+      ],
+    ]) {
+      test(`a rebuild mid-hover (${cause}) leaves no tooltip once the pointer leaves`, async ({
+        page,
+      }) => {
+        await open(page, theme)
+        await hoverSlot(page, 'paired', 3)
+        await expect.poll(async () => (await tipState(page)).visible).toBe(true)
+        const before = await page.evaluate(() => window.__chartId('paired'))
+        await rebuild(page, theme)
+        // Control: the chart under the pointer really was rebuilt.
+        await expect.poll(() => page.evaluate(() => window.__chartId('paired'))).not.toBe(before)
+        await page.mouse.move(2, 2)
+        await expect.poll(async () => (await tipState(page)).visible).toBe(false)
+        expect(
+          await page.evaluate(
+            (sel) =>
+              [...document.querySelectorAll(sel)].filter(
+                (n) => getComputedStyle(n).visibility === 'visible'
+              ).length,
+            TIP
+          )
+        ).toBe(0)
+        // The rebuilt chart still draws the tooltip on the next hover.
+        await hoverSlot(page, 'paired', 3)
+        await expect.poll(async () => (await tipState(page)).lines).toEqual(PAIRED_SLOT3)
+        await expect.poll(async () => (await tipState(page)).visible).toBe(true)
+      })
+    }
+
     test('a click on the card goes through the tooltip to the link', async ({ page }) => {
       await open(page, theme)
       await hoverSlot(page, 'paired', 3)

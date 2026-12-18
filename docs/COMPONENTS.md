@@ -697,8 +697,10 @@ itself, so it gets only the holder (`.asp-content__wide--code`).
     after its box widens goes back to that.
   - **A word longer than the cap.** Chromium lets a cell's `max-width` cut below its longest
     word, which then spills into the next column. A cell whose content overflows its box once
-    the class is on is marked `.asp-content__cell--word` and loses the cap, so the word stays
-    whole and widens its column. Code with spaces wraps at the cap, like prose.
+    the class is on is marked `.asp-content__cell--word`, and its cap becomes that word's width,
+    measured by the script as `--asp-content-cell-word`: the word stays whole and widens its
+    column, and prose in the same cell wraps at that width (system_3 #14575). Code with spaces
+    wraps at the cap, like prose.
   - **When.** On render, resize and font load, never on scroll: taking the class off shrinks
     the table and clamps `scrollLeft`, so the reader's place is saved and put back. The box
     width reaches the CSS as `--asp-content-cell-cap`, not through `container-type`, whose

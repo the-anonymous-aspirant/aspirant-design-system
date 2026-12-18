@@ -9,6 +9,9 @@
 //     widens), and code with spaces in the next column (wraps at the cap).
 //     They sit in separate columns: in one, the spaced code would wrap at the
 //     widened column instead.
+//   - MIXED: prose with a code token longer than the cap in one cell, as the
+//     console's configuration inventory has (system_3 #14575). The cell widens
+//     to the token, not to its whole text on one line, and the prose wraps.
 // #page keeps AspContent's own 480px box, as a real page does; the bubbles
 // grow to their content.
 import { createApp, h } from 'vue'
@@ -39,7 +42,13 @@ const CODE_TABLE = [
   '| `backend.human_review_queue.subject_review_state_for_task` | `s3 action log --kind reconcile_checked --actor-id 204 -- s3 backlog` | short |',
 ].join('\n')
 
-const BODY = `Before.\n\n${WIDE_TABLE}\n\nA table that fits.\n\n${NARROW_TABLE}\n\nA prose table.\n\n${PROSE_TABLE}\n\nCode in cells.\n\n${CODE_TABLE}\n\nAfter.`
+const MIXED_TABLE = [
+  '| Setting | Read site | Default |',
+  '| --- | --- | --- |',
+  '| database URL | read once at startup by `backend/db.py::get_connection_string_for_role`, then cached for the life of the process | none |',
+].join('\n')
+
+const BODY = `Before.\n\n${WIDE_TABLE}\n\nA table that fits.\n\n${NARROW_TABLE}\n\nA prose table.\n\n${PROSE_TABLE}\n\nCode in cells.\n\n${CODE_TABLE}\n\nProse and code in one cell.\n\n${MIXED_TABLE}\n\nAfter.`
 
 createApp({
   render: () =>

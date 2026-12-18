@@ -20,11 +20,12 @@ const WIDE = 0
 const NARROW = 1
 const PROSE = 2
 const CODE = 3
+const MIXED = 4
 
 const open = async (page, theme) => {
   await page.goto(`${FIXTURE}?theme=${theme}`, { waitUntil: 'networkidle' })
   await expect(page.locator('.asp-content[data-ready="true"]')).toHaveCount(3)
-  await expect(page.locator('#page table')).toHaveCount(4)
+  await expect(page.locator('#page table')).toHaveCount(5)
   // Widths measured before the web font loads are the fallback face's.
   await page.evaluate(() => document.fonts.ready)
 }
@@ -111,6 +112,7 @@ const codeFit = (page, region, index) =>
   )
 
 const IDENTIFIER = 'backend.human_review_queue.subject_review_state_for_task'
+const READ_SITE = 'backend/db.py::get_connection_string_for_role'
 
 for (const width of [390, 360]) {
   for (const theme of ['light', 'dark']) {
@@ -168,6 +170,34 @@ for (const width of [390, 360]) {
 
           // A short cell stays as wide as its text.
           expect(note.width, `${region}: "short" keeps its width`).toBeLessThan(100)
+        }
+      })
+
+      // system_3 #14575: the mark for a word over the cap lifted the cap for
+      // the whole cell, so prose beside a long code token set on one line
+      // (861px here, and 2018px on the console's configuration inventory).
+      test('prose with a code token over the cap: the cell is as wide as the token, and the prose wraps', async ({
+        page,
+      }) => {
+        await open(page, theme)
+        for (const region of REGIONS) {
+          const t = await table(page, region, MIXED)
+          const [, site] = await codeFit(page, region, MIXED)
+          const cell = t.cells.find((c) => c.text.startsWith('read once at startup'))
+
+          expect(site.text).toBe(READ_SITE)
+          // Control: the token is longer than the cap, so the cell is marked.
+          expect(site.codeWidth).toBeGreaterThan(t.cap)
+          // The token stays whole, inside its cell and clear of the next.
+          expect(site.lines, `${region}: the token is one line`).toBe(1)
+          expect(site.insideCell, `${region}: the token is inside its cell`).toBe(true)
+          expect(site.clearOfNext, `${region}: the token is clear of the next column`).toBe(true)
+          // The cell is the token's width, give or take scrollWidth's rounding,
+          // not its whole text on one line.
+          expect(cell.content, `${region}: the cell is as wide as the token`).toBeLessThanOrEqual(
+            site.codeWidth + 4
+          )
+          expect(cell.lines, `${region}: the prose wraps`).toBeGreaterThanOrEqual(2)
         }
       })
     })

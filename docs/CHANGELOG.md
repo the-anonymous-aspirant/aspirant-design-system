@@ -6,6 +6,16 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspContent: a cell with prose and a long code token wraps its prose**
+  (system_3 #14575; §3.162 Decision 7 as amended by #14513).
+  - A cell holding a word longer than the 30ch cap was marked and lost its cap
+    entirely, so in an overflowing table the whole cell set on one line. A
+    cell of prose with one long code token, such as `backend/db.py::get_connection_string`,
+    made its column 2018px on the console's configuration inventory.
+  - The marked cell is now bounded by its longest word, measured in
+    `fitTable`. The token stays whole on one line, and the prose beside it
+    wraps at that width. A cell that is one long word is unchanged.
+
 - **AspBarChart: the sparkline's tooltip hides when its chart is rebuilt**
   (system_3 #14540; design ack c93193 on #14504).
   - `AspChart` rebuilds the chart on any change to `options`, `height` or

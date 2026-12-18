@@ -444,22 +444,47 @@ const updateWide = (scroller) => {
  * a bubble that shrinks to its content.
  */
 const SPREAD = `${WIDE_SCROLL}--spread`
-// A cell whose one word is longer than the cap: it keeps the word whole and
-// widens its column. Chromium lets a cell's max-width cut below its
-// min-content, so without the mark the word spills into the next column.
+// A cell holding a word longer than the cap: it keeps the word whole and
+// widens its column to that word. Chromium lets a cell's max-width cut below
+// its min-content, so without the mark the word spills into the next column.
+// The mark's bound is the word, not `none`: in a `max-content` table `none`
+// sets the cell on one line, so prose beside a long code token stopped
+// wrapping (system_3 #14575).
 const WORD_CELL = 'asp-content__cell--word'
+const WORD_WIDTH = '--asp-content-cell-word'
 const fitTable = (scroller) => {
   if (!scroller.classList.contains(WIDE_SCROLL)) return
   const left = scroller.scrollLeft
   const cells = scroller.querySelectorAll('th, td')
   scroller.classList.remove(SPREAD)
-  for (const cell of cells) cell.classList.remove(WORD_CELL)
+  for (const cell of cells) {
+    cell.classList.remove(WORD_CELL)
+    cell.style.removeProperty(WORD_WIDTH)
+  }
   if (scroller.scrollWidth - scroller.clientWidth > EDGE_EPSILON) {
     scroller.style.setProperty('--asp-content-cell-cap', `${scroller.clientWidth}px`)
     scroller.classList.add(SPREAD)
-    // Read every cell before writing any, so the layout is computed once.
-    const spilled = [...cells].filter((cell) => cell.scrollWidth - cell.clientWidth > EDGE_EPSILON)
-    for (const cell of spilled) cell.classList.add(WORD_CELL)
+    // Read every cell before writing any, so the layout is computed once. At
+    // the cap, a spilled cell's lines wrap between words, so its overflow is
+    // its longest unbreakable run: its scrollWidth is that run plus both
+    // paddings. The bound converts that to the box `max-width` sizes (padding
+    // and borders under `border-box`, the run alone under `content-box`), plus
+    // 1px for scrollWidth's rounding.
+    const spilled = [...cells]
+      .filter((cell) => cell.scrollWidth - cell.clientWidth > EDGE_EPSILON)
+      .map((cell) => {
+        const st = getComputedStyle(cell)
+        const px = (a, b) => parseFloat(st[a]) + parseFloat(st[b])
+        const box =
+          st.boxSizing === 'border-box'
+            ? px('borderLeftWidth', 'borderRightWidth')
+            : -px('paddingLeft', 'paddingRight')
+        return { cell, word: cell.scrollWidth + box + 1 }
+      })
+    for (const { cell, word } of spilled) {
+      cell.style.setProperty(WORD_WIDTH, `${word}px`)
+      cell.classList.add(WORD_CELL)
+    }
   } else {
     scroller.style.removeProperty('--asp-content-cell-cap')
   }
@@ -818,11 +843,13 @@ onBeforeUnmount(disconnectWide)
 .asp-content__prose :deep(.asp-content__wide-scroll--spread > table td) {
   max-width: min(30ch, var(--asp-content-cell-cap, 30ch));
 }
-/* A cell holding one word longer than the cap keeps it whole and widens its
-   column: Chromium lets a cell's max-width cut below the word, which then
-   spills into the next column. The script marks such a cell; see `fitTable`. */
+/* A cell holding a word longer than the cap keeps it whole and widens its
+   column to that word, and the rest of its text still wraps (system_3
+   #14575): Chromium lets a cell's max-width cut below the word, which then
+   spills into the next column. The script marks such a cell and writes the
+   word's width; see `fitTable`. */
 .asp-content__prose :deep(.asp-content__wide-scroll--spread > table .asp-content__cell--word) {
-  max-width: none;
+  max-width: var(--asp-content-cell-word, none);
 }
 .asp-content__prose :deep(.asp-content__wide > pre) {
   overscroll-behavior-x: contain;

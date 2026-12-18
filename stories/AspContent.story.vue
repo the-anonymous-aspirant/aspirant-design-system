@@ -129,8 +129,9 @@ backend.human_review_queue.subject_review_state(conn, 'task', task_id)
 // with an edge fade on the side that has more. The narrow table fits and adds
 // no keyboard stop. A table that overflows takes its cells' width, each cell up
 // to 30ch, so a row reads on one or two lines (system_3 #14514): the identifier
-// longer than that keeps its column wide, and the command wraps at 30ch.
-const WIDE_TABLE = `Three tables and a fenced block in a 390px column. The prose wraps; a wide table scrolls, each cell up to 30ch wide.
+// longer than that keeps its column wide, and the command wraps at 30ch. Prose
+// beside such a token wraps at the token's width (system_3 #14575).
+const WIDE_TABLE = `Four tables and a fenced block in a 390px column. The prose wraps; a wide table scrolls, each cell up to 30ch wide.
 
 | Metric | Window | Threshold | Observed | Disposition | Owner |
 | --- | --- | --- | --- | --- | --- |
@@ -142,6 +143,12 @@ Code in cells:
 | Identifier | Command | Note |
 | --- | --- | --- |
 | \`backend.human_review_queue.subject_review_state_for_task\` | \`s3 action log --kind reconcile_checked --actor-id 204 -- s3 backlog\` | short |
+
+Prose and code in one cell:
+
+| Setting | Read site | Default |
+| --- | --- | --- |
+| database URL | read once at startup by \`backend/db.py::get_connection_string_for_role\`, then cached for the life of the process | none |
 
 A table that fits stays as it is:
 

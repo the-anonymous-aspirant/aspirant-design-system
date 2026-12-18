@@ -12,6 +12,9 @@
 // `window.__rebuild()` hands #paired a fresh `options` object with the same
 // content, as a consumer that builds options inline does on every render
 // (#14540). AspChart destroys the chart and builds a new one.
+// `window.__poll()` hands #paired a fresh `data` object with the same values,
+// as a console card's re-poll does (#14557). The variant's options are built
+// from its data, so they change too, and AspChart rebuilds the chart.
 import Chart from 'chart.js/auto'
 import { createApp, h, ref } from 'vue'
 
@@ -45,8 +48,15 @@ createApp({
   setup() {
     const pairedShown = ref(true)
     const pairedOptions = ref({})
+    const pairedData = ref(PAIRED)
     window.__rebuild = () => {
       pairedOptions.value = {}
+    }
+    window.__poll = () => {
+      pairedData.value = {
+        labels: [...PAIRED.labels],
+        datasets: PAIRED.datasets.map((ds) => ({ ...ds, data: [...ds.data] })),
+      }
     }
     return () =>
       h('div', [
@@ -58,7 +68,12 @@ createApp({
         h('div', { class: 'grid' }, [
           card(
             'paired',
-            { variant: 'sparkline', data: PAIRED, pairedFlow: true, options: pairedOptions.value },
+            {
+              variant: 'sparkline',
+              data: pairedData.value,
+              pairedFlow: true,
+              options: pairedOptions.value,
+            },
             pairedShown
           ),
           card('single', { variant: 'sparkline', data: SINGLE }),

@@ -165,8 +165,11 @@ for (const theme of ['light', 'dark']) {
     // #14540: a rebuild under the pointer left a new chart with no active
     // point, so on leave Chart.js saw no change and never called `external`
     // with opacity 0. The node stayed visible until a scroll.
+    // #14557: a card's re-poll is the same path. The sparkline's options are
+    // built from its data, so new data means new options and a rebuild.
     for (const [cause, rebuild] of [
       ['a fresh options object', (page) => page.evaluate(() => window.__rebuild())],
+      ['a re-poll with fresh data', (page) => page.evaluate(() => window.__poll())],
       [
         'a theme flip',
         (page, theme) =>

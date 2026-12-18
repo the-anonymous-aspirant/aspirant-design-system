@@ -13,6 +13,9 @@ newest first. Each entry names the design ruling it implements.
     tooltip node showing after the pointer left, until a scroll.
   - The node now hides whenever its chart is destroyed, whatever the consumer
     passes. A consumer that builds `options` inline no longer strands it.
+  - A card that re-polls is covered too: the sparkline builds its options from
+    its data, so new data rebuilds the chart and hides the node. A spec case
+    now checks that path (system_3 #14557).
 
 - **AspContent: an overflowing table takes its cells' width, 30ch a cell**
   (system_3 #14514; §3.162 Decision 7 as amended by #14513).

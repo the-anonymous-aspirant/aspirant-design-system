@@ -22,14 +22,18 @@ import AspBarChart from '../../../src/components/AspBarChart.vue'
 
 const HOUR = 60 * 60 * 1000
 
-/** Local midnight today, so the 24h case has a real calendar-day boundary in it. */
+/**
+ * UTC midnight today, so the 24h case has a real calendar-day boundary in it.
+ * UTC, because the axis's clock is UTC (#15034): a local midnight would open
+ * the window off a boundary in a browser outside UTC.
+ */
 const midnight = () => {
   const d = new Date()
-  d.setHours(0, 0, 0, 0)
+  d.setUTCHours(0, 0, 0, 0)
   return d.getTime()
 }
 
-/** `count` buckets of `step` ms starting `offset` ms after local midnight. */
+/** `count` buckets of `step` ms starting `offset` ms after UTC midnight. */
 const series = (count, step, offset = 0) => {
   const t0 = midnight() + offset
   const timestamps = Array.from({ length: count }, (_, i) => t0 + i * step)

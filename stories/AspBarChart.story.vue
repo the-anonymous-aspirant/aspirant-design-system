@@ -20,18 +20,21 @@ const cellData = {
 
 const stateData = (data) => ({ labels: cellData.labels, datasets: [{ label: 'rate', data }] })
 
-// A 24h window opening at local midnight, so the day boundary the §3.19
+// A 24h window opening at UTC midnight, so the day boundary the §3.19
 // repetition rule keys on is actually present in the demo rather than implied.
+// UTC, not local: the axis's clock is UTC (#15034), so a window anchored at
+// local midnight would open off a boundary in any other zone.
 const midnight = () => {
   const d = new Date()
-  d.setHours(0, 0, 0, 0)
+  d.setUTCHours(0, 0, 0, 0)
   return d.getTime()
 }
 const dayStamps = Array.from({ length: 25 }, (_, i) => midnight() + i * 3600_000)
 const dayData = {
   // The category labels are what the TOOLTIP reads out; the axis reads the
   // timestamps. Keeping them distinct is the point of the separate prop.
-  labels: dayStamps.map((t) => new Date(t).toLocaleString()),
+  // ISO, so the tooltip reads the same UTC clock as the axis (§3.120 Q5).
+  labels: dayStamps.map((t) => new Date(t).toISOString()),
   datasets: [{ label: 'p95 latency', data: dayStamps.map((_, i) => 200 + ((i * 37) % 180)) }],
 }
 

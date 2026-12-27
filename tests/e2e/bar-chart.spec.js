@@ -194,8 +194,49 @@ test.describe('P8: denser axis labels', () => {
 const MIN = 60_000
 const HR = 60 * MIN
 
-/** Local wall-clock series, so the boundary maths is tested in the zone it runs in. */
-const at = (h, m = 0) => new Date(2026, 6, 20, h, m, 0, 0).getTime()
+/**
+ * UTC wall-clock series. The axis's clock is UTC in every viewer's zone
+ * (#15034, the §3.19 Decision 1 amendment of #15036), so the windows are built
+ * in UTC and every pure §3.19 test below runs once per zone in `ZONES`.
+ */
+const at = (h, m = 0) => Date.UTC(2026, 6, 20, h, m, 0, 0)
+
+/**
+ * The zones the time-axis maths runs in. UTC is the reference. New York is a
+ * whole-hour zone with DST. Kolkata (+05:30) is the zone that shows a placement
+ * left in local time, because every tick then reads `:30`.
+ */
+const ZONES = ['UTC', 'America/New_York', 'Asia/Kolkata']
+const NON_UTC_ZONES = ZONES.filter((z) => z !== 'UTC')
+
+/**
+ * Run `fn` with this worker's zone set to `zone`, then restore it. Node applies
+ * a runtime `process.env.TZ` change to `Date` at once, so this exercises the
+ * util's local-time reads exactly as a viewer in `zone` would.
+ */
+const inZone = (zone, fn) => {
+  const saved = process.env.TZ
+  process.env.TZ = zone
+  try {
+    return fn()
+  } finally {
+    if (saved === undefined) delete process.env.TZ
+    else process.env.TZ = saved
+  }
+}
+
+/** Each pure describe runs once per zone; this sets the zone around every test. */
+const useZone = (zone) => {
+  let saved
+  test.beforeEach(() => {
+    saved = process.env.TZ
+    process.env.TZ = zone
+  })
+  test.afterEach(() => {
+    if (saved === undefined) delete process.env.TZ
+    else process.env.TZ = saved
+  })
+}
 const hourly = (count, startHour = 0) =>
   Array.from({ length: count }, (_, i) => at(startHour) + i * HR)
 
@@ -204,179 +245,299 @@ const measure7 = (s) => s.length * 7
 const pick = (labels) =>
   labels.map((label, index) => ({ index, label })).filter((e) => e.label !== '')
 
-test.describe('§3.19: ticks land on calendar boundaries', () => {
-  test('a window opening off-boundary still ticks ON the boundary', () => {
-    // The rule that makes a tick worth labelling. Starting at 00:17 must not
-    // produce 00:17 / 01:17 / 02:17 — those are instants, not landmarks. This
-    // is the assertion that would fail if the ticks were ever computed as
-    // equal divisions of the window, which is the natural wrong implementation.
-    const start = at(0, 17)
-    const timestamps = Array.from({ length: 25 }, (_, i) => start + i * HR)
-    const chosen = pick(selectTimeTicks({ timestamps, plotWidth: 1000, measureLabel: measure7 }))
+for (const zone of ZONES) {
+  test.describe(`§3.19 [TZ=${zone}]`, () => {
+    useZone(zone)
 
-    const interior = chosen.slice(1, -1)
-    expect(interior.length).toBeGreaterThan(0)
-    for (const { label } of interior) {
-      // A day-named tick is `[clock, day]` (#13007); its clock is line 1.
-      const clock = Array.isArray(label) ? label[0] : label
-      expect(clock, `${clock} is an arbitrary instant, not a wall-clock landmark`).toMatch(/^\d{2}:00$/)
+    test.describe('§3.19: ticks land on calendar boundaries', () => {
+      test('a window opening off-boundary still ticks ON the boundary', () => {
+        // The rule that makes a tick worth labelling. Starting at 00:17 must not
+        // produce 00:17 / 01:17 / 02:17 — those are instants, not landmarks. This
+        // is the assertion that would fail if the ticks were ever computed as
+        // equal divisions of the window, which is the natural wrong implementation.
+        const start = at(0, 17)
+        const timestamps = Array.from({ length: 25 }, (_, i) => start + i * HR)
+        const chosen = pick(selectTimeTicks({ timestamps, plotWidth: 1000, measureLabel: measure7 }))
+
+        const interior = chosen.slice(1, -1)
+        expect(interior.length).toBeGreaterThan(0)
+        for (const { label } of interior) {
+          // A day-named tick is `[clock, day]` (#13007); its clock is line 1.
+          const clock = Array.isArray(label) ? label[0] : label
+          expect(clock, `${clock} is an arbitrary instant, not a wall-clock landmark`).toMatch(/^\d{2}:00$/)
+        }
+      })
+
+      test('the finest ladder interval that fits is the one chosen', () => {
+        // Decision 2 resolves ties UPWARD in density — the complaint was too few
+        // labels. Coarsest-available would satisfy "fits" and miss the point, so
+        // the test pins that the next finer rung genuinely would NOT have fit.
+        const timestamps = hourly(25)
+        const plotWidth = 1000
+        const chosen = pick(selectTimeTicks({ timestamps, plotWidth, measureLabel: measure7 }))
+
+        const spanH = 24
+        const stepH = (chosen[1].index - chosen[0].index) * 1
+        const interval = stepH * HR
+        expect(TICK_LADDER).toContain(interval)
+
+        const slot = Math.max(...RECURRING_LABELS.dayClock.map(measure7)) + 12
+        const budget = Math.floor(plotWidth / slot)
+        expect(Math.floor((spanH * HR) / interval) + 1).toBeLessThanOrEqual(budget)
+
+        const finer = TICK_LADDER[TICK_LADDER.indexOf(interval) - 1]
+        expect(
+          Math.floor((spanH * HR) / finer) + 1,
+          'a finer rung also fitted the budget — the ladder walk is not taking the finest'
+        ).toBeGreaterThan(budget)
+      })
+
+      test('ticks are evenly spaced in category index, not merely present', () => {
+        const chosen = pick(
+          selectTimeTicks({ timestamps: hourly(25), plotWidth: 1000, measureLabel: measure7 })
+        )
+        const gaps = chosen.slice(1).map((c, i) => c.index - chosen[i].index)
+        expect(new Set(gaps).size, `uneven tick spacing: ${gaps}`).toBe(1)
+      })
+    })
+
+    test.describe('§3.19: density is a budget, and the floor is derived', () => {
+      test('budget < 3 renders endpoints only', () => {
+        // Criterion 2. Asserted as the OUTCOME of the budget arithmetic: the width
+        // is chosen to drive budget under 3, and nothing in the implementation
+        // branches on "is this narrow" directly.
+        const timestamps = hourly(25)
+        const slot = Math.max(...RECURRING_LABELS.dayClock.map(measure7)) + 12
+        const plotWidth = slot * 2 // budget == 2, one under the floor
+        expect(Math.floor(plotWidth / slot)).toBeLessThan(3)
+
+        const chosen = pick(selectTimeTicks({ timestamps, plotWidth, measureLabel: measure7 }))
+        expect(chosen.map((c) => c.index)).toEqual([0, 24])
+      })
+
+      test('budget < 2 labels nothing rather than colliding the endpoints', () => {
+        // The rung past §3.19's stated floor, derived from the same rule: with no
+        // room for a landmark the range label is the whole reading. Reproduces
+        // compact's `display: false` by arithmetic instead of by variant.
+        const timestamps = hourly(25)
+        const slot = Math.max(...RECURRING_LABELS.dayClock.map(measure7)) + 12
+        const chosen = pick(selectTimeTicks({ timestamps, plotWidth: slot, measureLabel: measure7 }))
+        expect(chosen).toHaveLength(0)
+      })
+
+      test('a wider plot earns strictly more labels on the same data', () => {
+        // The budget is a function of width, so widening must not leave density
+        // unchanged. A hard-coded tick count would pass every test above and fail
+        // this one.
+        const timestamps = hourly(25)
+        const narrow = pick(selectTimeTicks({ timestamps, plotWidth: 300, measureLabel: measure7 }))
+        const wide = pick(selectTimeTicks({ timestamps, plotWidth: 1200, measureLabel: measure7 }))
+        expect(wide.length).toBeGreaterThan(narrow.length)
+      })
+
+      test('an empty or single-point series does not throw', () => {
+        expect(selectTimeTicks({ timestamps: [], plotWidth: 400 })).toEqual([])
+        expect(pick(selectTimeTicks({ timestamps: [at(0)], plotWidth: 400 }))).toHaveLength(1)
+      })
+
+      test('unparseable timestamps yield no labels rather than Invalid Date', () => {
+        // The failure this prevents is cosmetic-looking and total: `new Date(NaN)`
+        // formats as "Invalid Date" and would paint that string across the axis.
+        const labels = selectTimeTicks({ timestamps: ['not-a-time', 'also-not'], plotWidth: 400 })
+        expect(labels.every((l) => l === '')).toBe(true)
+      })
+    })
+
+    test.describe('§3.19: format follows the span, in three bands', () => {
+      test('a span at or under 6h reads as a bare 24-hour clock', () => {
+        expect(bandFor(6 * HR)).toBe('clock')
+        const timestamps = Array.from({ length: 13 }, (_, i) => at(0) + i * (HR / 2))
+        const chosen = pick(selectTimeTicks({ timestamps, plotWidth: 600, measureLabel: measure7 }))
+        for (const { label } of chosen) expect(label).toMatch(/^\d{2}:\d{2}$/)
+      })
+
+      test('a span over 72h reads as a date', () => {
+        expect(bandFor(96 * HR)).toBe('date')
+        const timestamps = Array.from({ length: 25 }, (_, i) => at(0) + i * (6 * HR))
+        const chosen = pick(selectTimeTicks({ timestamps, plotWidth: 900, measureLabel: measure7 }))
+        for (const { label } of chosen) expect(label).toMatch(/^\d{1,2} [A-Z][a-z]{2}$/)
+      })
+
+      test('the middle band names the day only where the day changes', () => {
+        // The repetition rule, and the reason it exists: a day name on every tick
+        // is noise that pushes the clock reading out of the slot. Midnight always
+        // carries its day so the flip is visible without counting.
+        const chosen = pick(
+          selectTimeTicks({ timestamps: hourly(25), plotWidth: 1000, measureLabel: measure7 })
+        )
+        expect(chosen.length).toBeGreaterThan(2)
+
+        // A day-named tick is two lines, `[clock, day]`: the day sits under the
+        // clock (#13007, design ruling c86134).
+        const named = chosen.filter((c) => Array.isArray(c.label))
+        const bare = chosen.filter((c) => typeof c.label === 'string' && /^\d{2}:\d{2}$/.test(c.label))
+        expect(named.length + bare.length).toBe(chosen.length)
+
+        // Exactly the two midnights in a 24h window opening at midnight.
+        expect(named.map((c) => c.label)).toEqual([
+          ['00:00', expect.stringMatching(/^[A-Z][a-z]{2}$/)],
+          ['00:00', expect.stringMatching(/^[A-Z][a-z]{2}$/)],
+        ])
+        expect(named[0].index).toBe(0)
+        expect(named[1].index).toBe(24)
+        // And the day actually advanced between them, rather than repeating.
+        expect(named[0].label[1]).not.toBe(named[1].label[1])
+      })
+
+      test('a first tick just before a midnight keeps its day, on a second line', () => {
+        // #13007: the served "Actions per hour" axis, a 30h window opening at 13:00
+        // on the 6h rung, drew `Sun 18:00Mon 00:00`: the 18:00 is its day's first
+        // tick and the next tick is a midnight, so both took the one-line wide form
+        // side by side. With the day on its own line both keep it, and the clock
+        // line is bare on every tick (design ruling c86134).
+        const slot = measure7('00:00') + 12
+        const chosen = pick(
+          selectTimeTicks({ timestamps: hourly(30, 13), plotWidth: 5 * slot, measureLabel: measure7 })
+        )
+        const day = (h) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(at(h)).getUTCDay()]
+        expect(chosen.map((c) => c.label)).toEqual([
+          ['18:00', day(13)],
+          ['00:00', day(24)],
+          '06:00',
+          '12:00',
+          '18:00',
+        ])
+        expect(chosen.map((c) => c.index)).toEqual([5, 11, 17, 23, 29])
+      })
+
+      test('the middle band names only the day on the 24h rung', () => {
+        // Every tick on the day rung is a midnight, so under the repetition rule
+        // every one was day-named, with `00:00` repeated and carrying nothing. They
+        // read as the day alone, on one line (design ruling c86114 clause 2, kept
+        // by c86134).
+        const slot = measure7('00:00') + 12
+        const chosen = pick(
+          selectTimeTicks({ timestamps: hourly(73), plotWidth: 4 * slot, measureLabel: measure7 })
+        )
+        expect(chosen.map((c) => c.index)).toEqual([0, 24, 48, 72])
+        for (const { label } of chosen) expect(label).toMatch(/^[A-Z][a-z]{2}$/)
+        expect(new Set(chosen.map((c) => c.label)).size).toBe(4)
+      })
+    })
+  })
+}
+
+// ---------------------------------------------------------------------------
+// #15034: the axis's clock is UTC, in every viewer's zone (§3.120 Q5; the
+// §3.19 Decision 1 amendment of #15036). The tests above show each zone draws
+// a well-formed axis. These show that each zone draws the SAME axis as UTC:
+// the same tick indices (the instants) and the same strings. A placement left
+// in local time passes every well-formedness test in New York, because its
+// boundaries are still whole hours there. It fails these, and in Kolkata
+// (+05:30) every tick it places reads `:30`.
+// ---------------------------------------------------------------------------
+test.describe('#15034: the time axis is UTC in every viewer zone', () => {
+  // Every band and every rung, each window opened at every whole hour and at
+  // every half hour, so a half-hour zone's offset cannot hide in a window that
+  // happens to open on its own boundary.
+  const WINDOWS = [
+    // [name, bucket count, bucket ms, plotWidth]
+    ['1h of minutes (1m-15m rungs)', 61, MIN, 900],
+    ['6h of half hours (clock band, 30m-1h rungs)', 13, HR / 2, 600],
+    ['29h of hours, 1h rung', 30, HR, 30 * (measure7('00:00') + 12)],
+    ['29h of hours, 3h rung', 30, HR, 10 * (measure7('00:00') + 12)],
+    ['29h of hours, 6h rung', 30, HR, 5 * (measure7('00:00') + 12)],
+    ['29h of hours, 12h rung', 30, HR, 3 * (measure7('00:00') + 12)],
+    ['72h of hours, 24h rung', 73, HR, 4 * (measure7('00:00') + 12)],
+    ['7d of 6h buckets (date band)', 29, 6 * HR, 900],
+  ]
+  const opens = Array.from({ length: 48 }, (_, i) => i * (HR / 2))
+  const axisIn = (zone, t0, count, step, plotWidth) =>
+    inZone(zone, () =>
+      selectTimeTicks({
+        timestamps: Array.from({ length: count }, (_, i) => t0 + i * step),
+        plotWidth,
+        measureLabel: measure7,
+      })
+    )
+
+  for (const zone of NON_UTC_ZONES) {
+    test(`${zone}: every window draws the same ticks and strings as UTC`, () => {
+      const diffs = []
+      for (const [name, count, step, plotWidth] of WINDOWS) {
+        for (const open of opens) {
+          const t0 = at(0) + open
+          const utc = axisIn('UTC', t0, count, step, plotWidth)
+          const local = axisIn(zone, t0, count, step, plotWidth)
+          if (JSON.stringify(local) !== JSON.stringify(utc)) {
+            diffs.push(`${name}, opening ${new Date(t0).toISOString().slice(11, 16)}Z`)
+          }
+        }
+      }
+      expect(diffs, `${zone} drew a different axis from UTC`).toEqual([])
+    })
+
+    test(`${zone}: a 24h window from UTC midnight ticks 00:00 · 06:00 · 12:00 · 18:00 UTC`, () => {
+      // 2026-07-20 is a Monday in UTC. A local placement would tick 20:00 in
+      // New York and 05:30 in Kolkata.
+      const labels = pick(axisIn(zone, at(0), 25, HR, 5 * (measure7('00:00') + 12)))
+      expect(labels).toEqual([
+        { index: 0, label: ['00:00', 'Mon'] },
+        { index: 6, label: '06:00' },
+        { index: 12, label: '12:00' },
+        { index: 18, label: '18:00' },
+        { index: 24, label: ['00:00', 'Tue'] },
+      ])
+    })
+
+    test(`${zone}: the date band and the day rung name the UTC date and day`, () => {
+      // Opening at 22:00Z: already the next day in Kolkata, still the previous
+      // evening in New York. The labels must name the UTC calendar.
+      const week = pick(axisIn(zone, at(22), 29, 6 * HR, 900))
+      expect(week[0].label).toMatch(/^2[0-9] Jul$/)
+      for (const { label } of week) {
+        expect(['21 Jul', '22 Jul', '23 Jul', '24 Jul', '25 Jul', '26 Jul', '27 Jul']).toContain(label)
+      }
+      const days = pick(axisIn(zone, at(0), 73, HR, 4 * (measure7('00:00') + 12)))
+      expect(days.map((d) => d.label)).toEqual(['Mon', 'Tue', 'Wed', 'Thu'])
+    })
+  }
+
+  test('New York: a window across a DST change still draws what UTC draws', () => {
+    // UTC has no DST, so the walk needs no guard; this pins that a viewer whose
+    // own clock jumps sees no jump on the axis. 2026-03-08 and 2026-11-01 are
+    // New York's two transitions.
+    for (const t0 of [Date.UTC(2026, 2, 7, 0), Date.UTC(2026, 9, 31, 0)]) {
+      for (const [count, plotWidth] of [[73, 4 * (measure7('00:00') + 12)], [30, 5 * (measure7('00:00') + 12)]]) {
+        expect(axisIn('America/New_York', t0, count, HR, plotWidth)).toEqual(axisIn('UTC', t0, count, HR, plotWidth))
+      }
     }
   })
 
-  test('the finest ladder interval that fits is the one chosen', () => {
-    // Decision 2 resolves ties UPWARD in density — the complaint was too few
-    // labels. Coarsest-available would satisfy "fits" and miss the point, so
-    // the test pins that the next finer rung genuinely would NOT have fit.
-    const timestamps = hourly(25)
-    const plotWidth = 1000
-    const chosen = pick(selectTimeTicks({ timestamps, plotWidth, measureLabel: measure7 }))
-
-    const spanH = 24
-    const stepH = (chosen[1].index - chosen[0].index) * 1
-    const interval = stepH * HR
-    expect(TICK_LADDER).toContain(interval)
-
-    const slot = Math.max(...RECURRING_LABELS.dayClock.map(measure7)) + 12
-    const budget = Math.floor(plotWidth / slot)
-    expect(Math.floor((spanH * HR) / interval) + 1).toBeLessThanOrEqual(budget)
-
-    const finer = TICK_LADDER[TICK_LADDER.indexOf(interval) - 1]
-    expect(
-      Math.floor((spanH * HR) / finer) + 1,
-      'a finer rung also fitted the budget — the ladder walk is not taking the finest'
-    ).toBeGreaterThan(budget)
-  })
-
-  test('ticks are evenly spaced in category index, not merely present', () => {
-    const chosen = pick(
-      selectTimeTicks({ timestamps: hourly(25), plotWidth: 1000, measureLabel: measure7 })
-    )
-    const gaps = chosen.slice(1).map((c, i) => c.index - chosen[i].index)
-    expect(new Set(gaps).size, `uneven tick spacing: ${gaps}`).toBe(1)
-  })
-})
-
-test.describe('§3.19: density is a budget, and the floor is derived', () => {
-  test('budget < 3 renders endpoints only', () => {
-    // Criterion 2. Asserted as the OUTCOME of the budget arithmetic: the width
-    // is chosen to drive budget under 3, and nothing in the implementation
-    // branches on "is this narrow" directly.
-    const timestamps = hourly(25)
-    const slot = Math.max(...RECURRING_LABELS.dayClock.map(measure7)) + 12
-    const plotWidth = slot * 2 // budget == 2, one under the floor
-    expect(Math.floor(plotWidth / slot)).toBeLessThan(3)
-
-    const chosen = pick(selectTimeTicks({ timestamps, plotWidth, measureLabel: measure7 }))
-    expect(chosen.map((c) => c.index)).toEqual([0, 24])
-  })
-
-  test('budget < 2 labels nothing rather than colliding the endpoints', () => {
-    // The rung past §3.19's stated floor, derived from the same rule: with no
-    // room for a landmark the range label is the whole reading. Reproduces
-    // compact's `display: false` by arithmetic instead of by variant.
-    const timestamps = hourly(25)
-    const slot = Math.max(...RECURRING_LABELS.dayClock.map(measure7)) + 12
-    const chosen = pick(selectTimeTicks({ timestamps, plotWidth: slot, measureLabel: measure7 }))
-    expect(chosen).toHaveLength(0)
-  })
-
-  test('a wider plot earns strictly more labels on the same data', () => {
-    // The budget is a function of width, so widening must not leave density
-    // unchanged. A hard-coded tick count would pass every test above and fail
-    // this one.
-    const timestamps = hourly(25)
-    const narrow = pick(selectTimeTicks({ timestamps, plotWidth: 300, measureLabel: measure7 }))
-    const wide = pick(selectTimeTicks({ timestamps, plotWidth: 1200, measureLabel: measure7 }))
-    expect(wide.length).toBeGreaterThan(narrow.length)
-  })
-
-  test('an empty or single-point series does not throw', () => {
-    expect(selectTimeTicks({ timestamps: [], plotWidth: 400 })).toEqual([])
-    expect(pick(selectTimeTicks({ timestamps: [at(0)], plotWidth: 400 }))).toHaveLength(1)
-  })
-
-  test('unparseable timestamps yield no labels rather than Invalid Date', () => {
-    // The failure this prevents is cosmetic-looking and total: `new Date(NaN)`
-    // formats as "Invalid Date" and would paint that string across the axis.
-    const labels = selectTimeTicks({ timestamps: ['not-a-time', 'also-not'], plotWidth: 400 })
-    expect(labels.every((l) => l === '')).toBe(true)
-  })
-})
-
-test.describe('§3.19: format follows the span, in three bands', () => {
-  test('a span at or under 6h reads as a bare 24-hour clock', () => {
-    expect(bandFor(6 * HR)).toBe('clock')
-    const timestamps = Array.from({ length: 13 }, (_, i) => at(0) + i * (HR / 2))
-    const chosen = pick(selectTimeTicks({ timestamps, plotWidth: 600, measureLabel: measure7 }))
-    for (const { label } of chosen) expect(label).toMatch(/^\d{2}:\d{2}$/)
-  })
-
-  test('a span over 72h reads as a date', () => {
-    expect(bandFor(96 * HR)).toBe('date')
-    const timestamps = Array.from({ length: 25 }, (_, i) => at(0) + i * (6 * HR))
-    const chosen = pick(selectTimeTicks({ timestamps, plotWidth: 900, measureLabel: measure7 }))
-    for (const { label } of chosen) expect(label).toMatch(/^\d{1,2} [A-Z][a-z]{2}$/)
-  })
-
-  test('the middle band names the day only where the day changes', () => {
-    // The repetition rule, and the reason it exists: a day name on every tick
-    // is noise that pushes the clock reading out of the slot. Midnight always
-    // carries its day so the flip is visible without counting.
-    const chosen = pick(
-      selectTimeTicks({ timestamps: hourly(25), plotWidth: 1000, measureLabel: measure7 })
-    )
-    expect(chosen.length).toBeGreaterThan(2)
-
-    // A day-named tick is two lines, `[clock, day]`: the day sits under the
-    // clock (#13007, design ruling c86134).
-    const named = chosen.filter((c) => Array.isArray(c.label))
-    const bare = chosen.filter((c) => typeof c.label === 'string' && /^\d{2}:\d{2}$/.test(c.label))
-    expect(named.length + bare.length).toBe(chosen.length)
-
-    // Exactly the two midnights in a 24h window opening at midnight.
-    expect(named.map((c) => c.label)).toEqual([
-      ['00:00', expect.stringMatching(/^[A-Z][a-z]{2}$/)],
-      ['00:00', expect.stringMatching(/^[A-Z][a-z]{2}$/)],
-    ])
-    expect(named[0].index).toBe(0)
-    expect(named[1].index).toBe(24)
-    // And the day actually advanced between them, rather than repeating.
-    expect(named[0].label[1]).not.toBe(named[1].label[1])
-  })
-
-  test('a first tick just before a midnight keeps its day, on a second line', () => {
-    // #13007: the served "Actions per hour" axis, a 30h window opening at 13:00
-    // on the 6h rung, drew `Sun 18:00Mon 00:00`: the 18:00 is its day's first
-    // tick and the next tick is a midnight, so both took the one-line wide form
-    // side by side. With the day on its own line both keep it, and the clock
-    // line is bare on every tick (design ruling c86134).
-    const slot = measure7('00:00') + 12
-    const chosen = pick(
-      selectTimeTicks({ timestamps: hourly(30, 13), plotWidth: 5 * slot, measureLabel: measure7 })
-    )
-    const day = (h) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(at(h)).getDay()]
-    expect(chosen.map((c) => c.label)).toEqual([
-      ['18:00', day(13)],
-      ['00:00', day(24)],
-      '06:00',
-      '12:00',
-      '18:00',
-    ])
-    expect(chosen.map((c) => c.index)).toEqual([5, 11, 17, 23, 29])
-  })
-
-  test('the middle band names only the day on the 24h rung', () => {
-    // Every tick on the day rung is a midnight, so under the repetition rule
-    // every one was day-named, with `00:00` repeated and carrying nothing. They
-    // read as the day alone, on one line (design ruling c86114 clause 2, kept
-    // by c86134).
-    const slot = measure7('00:00') + 12
-    const chosen = pick(
-      selectTimeTicks({ timestamps: hourly(73), plotWidth: 4 * slot, measureLabel: measure7 })
-    )
-    expect(chosen.map((c) => c.index)).toEqual([0, 24, 48, 72])
-    for (const { label } of chosen) expect(label).toMatch(/^[A-Z][a-z]{2}$/)
-    expect(new Set(chosen.map((c) => c.label)).size).toBe(4)
+  test('a non-UTC browser renders the same axis as a UTC browser', async ({ browser }) => {
+    // The rendered half: the real component in a real browser zone, so a local
+    // read anywhere on the render path (the util, Chart.js's callback, the
+    // fixture's window) shows up as a difference from the UTC render.
+    const render = async (timezoneId) => {
+      const context = await browser.newContext({ timezoneId })
+      try {
+        const page = await context.newPage()
+        const m = await timeAxis(page)
+        return Object.fromEntries(
+          Object.entries(m)
+            .filter(([k, v]) => v && !k.endsWith('_category'))
+            .map(([k, v]) => [k, v.labelled.map(({ index, label, day }) => ({ index, label, day }))])
+        )
+      } finally {
+        await context.close()
+      }
+    }
+    const utc = await render('UTC')
+    expect(Object.keys(utc).length).toBeGreaterThan(0)
+    expect(utc.day24_340.length, 'the UTC reference drew no ticks').toBeGreaterThan(1)
+    for (const zone of NON_UTC_ZONES) {
+      expect(await render(zone), `${zone} rendered a different axis from UTC`).toEqual(utc)
+    }
   })
 })
 
@@ -430,8 +591,12 @@ async function timeAxis(page, theme = 'light') {
   return page.evaluate(() => window.__timeAxis)
 }
 
-for (const theme of THEMES) {
-  test.describe(`§3.19 rendered (${theme})`, () => {
+// Each theme renders in every zone (#15034): the browser's `timezoneId` is the
+// viewer's zone, and the axis must draw the same landmarks in all of them.
+for (const [theme, zone] of THEMES.flatMap((t) => ZONES.map((z) => [t, z]))) {
+  test.describe(`§3.19 rendered (${theme}, ${zone})`, () => {
+    test.use({ timezoneId: zone })
+
     test('no time axis is rotated, on either surface', async ({ page }) => {
       const m = await timeAxis(page, theme)
       const rotated = Object.entries(m)
@@ -509,29 +674,33 @@ for (const theme of THEMES) {
       const slot = measure7('00:00') + 12
       const lines = (l) => (Array.isArray(l) ? l : [l])
       const bad = []
-      for (const [spanH, rungH] of [[29, 1], [29, 3], [29, 6], [29, 12], [72, 24]]) {
-        // Exactly the slots this rung needs, so it is the finest that fits.
-        const plotWidth = (Math.floor(spanH / rungH) + 1) * slot
-        const n = spanH + 1
-        const px = (i) => ((i + 0.5) * plotWidth) / n
-        for (let open = 0; open < 24; open += 1) {
-          const chosen = pick(
-            selectTimeTicks({ timestamps: hourly(n, open), plotWidth, measureLabel: measure7 })
-          )
-          expect(chosen.length, `${spanH}h opening ${open}:00 placed under two ticks`).toBeGreaterThan(1)
-          expect(chosen[1].index - chosen[0].index, `${spanH}h opening ${open}:00 is not on the ${rungH}h rung`).toBe(
-            rungH
-          )
-          for (let i = 1; i < chosen.length; i += 1) {
-            const [a, b] = [chosen[i - 1], chosen[i]]
-            const [a1, a2] = lines(a.label)
-            const [b1, b2] = lines(b.label)
-            const gap1 = px(b.index) - measure7(b1) / 2 - (px(a.index) + measure7(a1) / 2)
-            // An exact fit is 12px; the epsilon absorbs float division.
-            if (gap1 < TICK_GUTTER - 1e-9) bad.push(`${rungH}h, opening ${open}:00: "${a1}"/"${b1}" gap ${gap1.toFixed(1)}px`)
-            if (a2 && b2) {
-              const gap2 = px(b.index) - measure7(b2) / 2 - (px(a.index) + measure7(a2) / 2)
-              if (gap2 < 0) bad.push(`${rungH}h, opening ${open}:00: line 2 "${a2}"/"${b2}" overlaps`)
+      // Run in every zone (#15034): the axis's clock is UTC, so each zone must
+      // draw what UTC draws, opening hour by opening hour.
+      for (const zone of ZONES) {
+        for (const [spanH, rungH] of [[29, 1], [29, 3], [29, 6], [29, 12], [72, 24]]) {
+          // Exactly the slots this rung needs, so it is the finest that fits.
+          const plotWidth = (Math.floor(spanH / rungH) + 1) * slot
+          const n = spanH + 1
+          const px = (i) => ((i + 0.5) * plotWidth) / n
+          for (let open = 0; open < 24; open += 1) {
+            const chosen = pick(
+              inZone(zone, () => selectTimeTicks({ timestamps: hourly(n, open), plotWidth, measureLabel: measure7 }))
+            )
+            expect(chosen.length, `[${zone}] ${spanH}h opening ${open}:00 placed under two ticks`).toBeGreaterThan(1)
+            expect(chosen[1].index - chosen[0].index, `[${zone}] ${spanH}h opening ${open}:00 is not on the ${rungH}h rung`).toBe(
+              rungH
+            )
+            for (let i = 1; i < chosen.length; i += 1) {
+              const [a, b] = [chosen[i - 1], chosen[i]]
+              const [a1, a2] = lines(a.label)
+              const [b1, b2] = lines(b.label)
+              const gap1 = px(b.index) - measure7(b1) / 2 - (px(a.index) + measure7(a1) / 2)
+              // An exact fit is 12px; the epsilon absorbs float division.
+              if (gap1 < TICK_GUTTER - 1e-9) bad.push(`[${zone}] ${rungH}h, opening ${open}:00: "${a1}"/"${b1}" gap ${gap1.toFixed(1)}px`)
+              if (a2 && b2) {
+                const gap2 = px(b.index) - measure7(b2) / 2 - (px(a.index) + measure7(a2) / 2)
+                if (gap2 < 0) bad.push(`[${zone}] ${rungH}h, opening ${open}:00: line 2 "${a2}"/"${b2}" overlaps`)
+              }
             }
           }
         }

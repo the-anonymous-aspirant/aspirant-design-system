@@ -133,6 +133,7 @@ export const TICKS = {
 // assert the DERIVED outcome rather than a flag:
 //
 //   1. Ticks land on wall-clock boundaries, never equal pixel divisions.
+//      The wall clock is UTC, in every viewer's zone (#15034).
 //      `03:47` is noise; `04:00` is a landmark the reader measures against.
 //   2. Density is a budget derived from width, not a fixed count. The FINEST
 //      ladder interval that fits wins — the complaint was too few labels, so
@@ -268,7 +269,7 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 const pad2 = (n) => String(n).padStart(2, '0')
-const clockOf = (d) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+const clockOf = (d) => `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`
 
 /**
  * §3.19 Decision 3's three bands. 24-hour clock, no am/pm, single-unit formats
@@ -327,21 +328,33 @@ const estimateWidth = (text) => text.length * 7
 
 const toMs = (v) => (v instanceof Date ? v.getTime() : typeof v === 'string' ? Date.parse(v) : Number(v))
 
+/**
+ * UTC midnight of the day holding `ts`. Every calendar field on the time axis
+ * is UTC, in every viewer's zone (#15034, the §3.19 Decision 1 amendment of
+ * #15036): the console has one clock, UTC (§3.120 Q5), and a tick is a landmark
+ * only if it is placed and labelled on the same clock. Placed on local
+ * boundaries but labelled in UTC, a New York 6h axis read `05:00 · 11:00`, and
+ * in a half-hour zone such as Asia/Kolkata every tick read `:30`.
+ */
 const startOfDay = (ts) => {
   const d = new Date(ts)
-  d.setHours(0, 0, 0, 0)
+  d.setUTCHours(0, 0, 0, 0)
   return d.getTime()
 }
 
 /**
- * Wall-clock multiples of `interval` lying within [start, end].
+ * UTC wall-clock multiples of `interval` lying within [start, end].
  *
- * Anchored at local midnight and walked a calendar day at a time rather than
+ * Anchored at UTC midnight and walked a calendar day at a time rather than
  * stepped by raw milliseconds from the window's left edge. Stepping by raw ms
  * is what puts a tick at `03:47`: it makes the ticks regular in PIXELS, which
- * is precisely what Decision 1 rules out. Walking days also keeps the boundary
- * on the wall clock across a DST transition, where a fixed-ms step would slide
- * an hour and start labelling `05:00` as if it were `06:00`.
+ * is precisely what Decision 1 rules out.
+ *
+ * The walk is in UTC because the axis's clock is UTC (see `startOfDay`), and
+ * the viewer's zone must not move a boundary. UTC has no DST, so every UTC day
+ * is exactly 24h and no transition can slide a boundary off the clock. The DST
+ * guard this walk once needed, for a local midnight, is gone with the local
+ * walk.
  *
  * The first tick is the first boundary at or after `start`. §3.19 says "inside
  * the window rather than the window's left edge" — that rules out
@@ -354,12 +367,12 @@ const boundariesIn = (start, end, interval) => {
   const out = []
   if (interval >= DAY) {
     const step = Math.round(interval / DAY)
-    for (const d = new Date(startOfDay(start)); d.getTime() <= end; d.setDate(d.getDate() + step)) {
+    for (const d = new Date(startOfDay(start)); d.getTime() <= end; d.setUTCDate(d.getUTCDate() + step)) {
       if (d.getTime() >= start) out.push(d.getTime())
     }
     return out
   }
-  for (const day = new Date(startOfDay(start)); day.getTime() <= end; day.setDate(day.getDate() + 1)) {
+  for (const day = new Date(startOfDay(start)); day.getTime() <= end; day.setUTCDate(day.getUTCDate() + 1)) {
     const base = day.getTime()
     for (let t = base; t < base + DAY; t += interval) {
       if (t >= start && t <= end && out[out.length - 1] !== t) out.push(t)
@@ -390,14 +403,16 @@ const boundariesIn = (start, end, interval) => {
  * alone, on one line, `Sun · Mon · Tue` (design ruling c86114, clause 2).
  */
 export const formatTick = (ts, band, prevTs = null, { interval = null } = {}) => {
+  // Every field is read in UTC: the clock, the date band, the day name, and
+  // the midnight and day-changed tests (#15034).
   const d = new Date(ts)
   if (band === 'clock') return clockOf(d)
-  if (band === 'date') return `${d.getDate()} ${MONTHS[d.getMonth()]}`
+  if (band === 'date') return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`
 
-  if (interval === DAY) return WEEKDAYS[d.getDay()]
-  const isMidnight = d.getHours() === 0 && d.getMinutes() === 0
+  if (interval === DAY) return WEEKDAYS[d.getUTCDay()]
+  const isMidnight = d.getUTCHours() === 0 && d.getUTCMinutes() === 0
   const dayChanged = prevTs === null || startOfDay(prevTs) !== startOfDay(ts)
-  return dayChanged || isMidnight ? [clockOf(d), WEEKDAYS[d.getDay()]] : clockOf(d)
+  return dayChanged || isMidnight ? [clockOf(d), WEEKDAYS[d.getUTCDay()]] : clockOf(d)
 }
 
 /**

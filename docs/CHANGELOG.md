@@ -6,6 +6,20 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspBarChart: the time axis places and labels its ticks in UTC**
+  (system_3 #15034; design ruling c97978 on #15033, §3.19 Decision 1 as
+  amended by #15036).
+  - With `x-axis="time"`, the axis placed its ticks on the viewer's local
+    boundaries and labelled them in local time. A New York browser drew New
+    York times, and in a half-hour zone such as Asia/Kolkata every tick read
+    `:30`.
+  - Every calendar field is now UTC, in every viewer's zone. That covers where
+    the ticks go (the ladder's boundaries and midnight) and what they say (the
+    clock, the date band, the day name, and the repetition rule's tests). The
+    label forms are unchanged. There is no zone prop.
+  - The time-axis stories now open their window at UTC midnight, and their
+    tooltip labels are ISO instants, so they show one clock.
+
 - **AspContent: a cell with prose and a long code token wraps its prose**
   (system_3 #14575; §3.162 Decision 7 as amended by #14513).
   - A cell holding a word longer than the 30ch cap was marked and lost its cap

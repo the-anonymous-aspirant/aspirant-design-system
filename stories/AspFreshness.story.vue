@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 import AspFreshness from '../src/components/AspFreshness.vue'
 import AspCard from '../src/components/AspCard.vue'
@@ -18,6 +18,22 @@ const lastAt = ref(new Date(Date.now() - 8 * 60 * 1000).toISOString())
 const pending = ref(false)
 const failed = ref(false)
 const failNext = ref(false)
+
+// A first load that lands after mount, as on a console page (system_3 #15073):
+// the stamp starts null and is set 1.5s later, half a tick after the live
+// tick, which is where the header once read "Updated in 0s". It must read
+// "Updated just now", then "1s ago", "2s ago" and on.
+const firstLoadAt = ref(null)
+let firstLoadTimer = null
+function loadAfterMount() {
+  clearTimeout(firstLoadTimer)
+  firstLoadAt.value = null
+  firstLoadTimer = setTimeout(() => {
+    firstLoadAt.value = Date.now()
+  }, 1500)
+}
+onMounted(loadAfterMount)
+onBeforeUnmount(() => clearTimeout(firstLoadTimer))
 
 function onRefresh() {
   pending.value = true
@@ -78,6 +94,16 @@ function onRefresh() {
           <input v-model="failNext" type="checkbox">
           make the next refresh fail (watch the timestamp stay put + the glyph appear)
         </label>
+      </div>
+    </Variant>
+
+    <Variant title="First load lands after mount (#15073)">
+      <div class="pane rows">
+        <AspFreshness :last-successful-at="firstLoadAt" @refresh="loadAfterMount" />
+        <p class="cap">
+          The stamp is null, then set 1.5s after mount. It reads "Updated just now", never a
+          time in the future. Refresh to run it again.
+        </p>
       </div>
     </Variant>
 

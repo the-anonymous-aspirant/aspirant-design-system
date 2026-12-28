@@ -53,11 +53,14 @@ const ROWS = [
         than only in a tooltip. The <code>title</code> carries the full ISO string.
       </p>
       <p>
-        <strong>Two edge cases decided rather than left to chance.</strong> A countdown past its
-        instant reads <code>due</code>, not <code>next -3m</code> — negative time in a cron table
-        is worse than useless. A missing or unparseable instant renders an em dash with an
-        accessible label, so a table column keeps its shape and the gap reads as "no value"
-        rather than as a layout bug.
+        <strong>Three edge cases decided rather than left to chance.</strong> A countdown past
+        its instant reads <code>due</code>, not <code>next -3m</code> — negative time in a cron
+        table is worse than useless. An <code>elapsed</code> reading under a second old, or later
+        than now by any amount, reads <code>just now</code>, never <code>in 4s</code>: on a page a
+        future age reads as a fact about the thing, and nobody can act on it (system_3 #15073).
+        The true instant stays in the tooltip. A missing or unparseable instant renders an em
+        dash with an accessible label, so a table column keeps its shape and the gap reads as
+        "no value" rather than as a layout bug.
       </p>
       <p>
         <strong>Live re-tick scales with magnitude</strong> — 1s while the reading is seconds
@@ -104,7 +107,7 @@ const ROWS = [
         </div>
         <div>
           <AspTimeSince :datetime="at(300)" :now="NOW" />
-          <span class="cap">future instant under `elapsed` — stays truthful</span>
+          <span class="cap">future instant under `elapsed` — "just now", never "in 5m"</span>
         </div>
         <div>
           <AspTimeSince :datetime="null" :now="NOW" />

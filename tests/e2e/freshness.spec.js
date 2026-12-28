@@ -142,3 +142,29 @@ test.describe('AspFreshness', () => {
     })
   }
 })
+
+// The console's case (system_3 #15073): `lastSuccessfulAt` goes from null to
+// now when the first load lands, after mount. The fixture mounts under a paused
+// fake clock (see time-since.spec.js's case for the tick arithmetic); the stamp
+// is set 5.5s on, between two live ticks. The header must read "Updated just
+// now", never "Updated in 0s".
+test.describe('AspFreshness with a stamp set after mount (#15073)', () => {
+  const T0 = Date.parse('2026-07-19T12:00:00.000Z')
+
+  test('reads "Updated just now", never a time in the future', async ({ page }) => {
+    await page.clock.install({ time: T0 })
+    await page.goto('/tests/e2e/fixtures/time-since-live.html', { waitUntil: 'networkidle' })
+    await page.clock.pauseAt(T0 + 60_000)
+    await page.evaluate(() => window.__mount())
+    const fresh = page.locator('#fresh')
+    await page.clock.runFor(5_500)
+    await page.evaluate(() => window.__setStamp())
+    // Label and time are two spans set apart by the layout's gap, so the
+    // pair is asserted part by part, as the composition test above does.
+    await expect(fresh.locator('.freshness__label')).toHaveText('Updated')
+    await expect(fresh.locator('time')).toHaveText('just now')
+    // The recorded texts join the spans with no space ("Updatedjust now").
+    const seen = await page.evaluate(() => window.__texts.fresh)
+    expect(seen, JSON.stringify(seen)).toEqual(['Updated—', 'Updatedjust now'])
+  })
+})

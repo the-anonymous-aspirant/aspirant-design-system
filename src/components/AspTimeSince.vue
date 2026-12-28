@@ -81,7 +81,17 @@ const schedule = () => {
 
 onMounted(schedule)
 onBeforeUnmount(stop)
-watch(() => [props.live, props.datetime, props.seconds, props.variant], schedule)
+// A changed input reads against the current instant, not the last tick's
+// (system_3 #15073). Otherwise a stamp set between two ticks, such as a
+// console page's first load landing after mount, is later than `clock`, and
+// the reading lags by up to a tick, and longer while the timer is throttled.
+watch(
+  () => [props.live, props.datetime, props.seconds, props.variant],
+  () => {
+    if (injectedNow.value == null) clock.value = Date.now()
+    schedule()
+  }
+)
 </script>
 
 <template>

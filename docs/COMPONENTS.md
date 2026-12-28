@@ -497,9 +497,12 @@ boundaries — it floors before comparing, so `59.7s` is `59s` and never the unr
 Renders a `<time>` with a real `datetime` attribute, so the machine-readable instant is in
 the DOM rather than only in the tooltip.
 
-Two edge cases decided rather than left to chance: a countdown past its instant reads `due`,
-not `next -3m`; a missing or unparseable instant renders an em dash with an accessible label
-so the column keeps its shape.
+Three edge cases decided rather than left to chance: a countdown past its instant reads `due`,
+not `next -3m`; an `elapsed` reading under one second old, or later than now by any amount,
+reads `just now`, never `in 4s` or `0s ago` (system_3 #15073), with the true instant still in
+the tooltip; a missing or unparseable instant renders an em dash with an accessible label so
+the column keeps its shape. When `datetime` (or any input) changes, a live reading takes the
+current instant before it re-renders, rather than waiting for its next tick.
 
 Live re-tick scales with magnitude (1s → 1m → 1h) and re-arms a `setTimeout` each tick
 rather than fixing an interval at mount, because the correct cadence changes as the reading

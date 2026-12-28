@@ -6,6 +6,22 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspTimeSince: an elapsed age is never in the future, and the live clock
+  catches up when its input changes** (system_3 #15073; design ruling c98491
+  on #15072, §3.10's `AspTimeSince` row).
+  - A console page sets `AspFreshness`'s `lastSuccessfulAt` when its first
+    load lands, after mount. The component read that stamp against the last
+    tick's clock, so the header said "Updated in 4s".
+  - When `datetime`, `seconds`, `variant` or `live` changes, the reading now
+    takes the current instant first, unless `now` is injected.
+  - Under `variant="elapsed"`, a reading under one second old, or later than
+    now by any amount, reads `just now`, with no "ago", so `AspFreshness`
+    shows "Updated just now". `in Xs` is gone. The tooltip still shows the true
+    instant. From one second on nothing changes: `1s ago`, `59s ago`, `1m ago`.
+  - `duration` and `countdown` are unchanged. There is no new prop or variant.
+  - Consumers: an `elapsed` reading that used to say `0s ago` or `in …` now
+    says `just now`.
+
 - **AspBarChart: the time axis places and labels its ticks in UTC**
   (system_3 #15034; design ruling c97978 on #15033, §3.19 Decision 1 as
   amended by #15036).

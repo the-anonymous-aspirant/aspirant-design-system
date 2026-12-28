@@ -76,11 +76,15 @@ export const formatTimeSince = ({ variant, millis, seconds, now }) => {
     return { text: formatMagnitude(magnitude), iso, seconds: Math.floor(magnitude) }
   }
 
-  // elapsed. A future instant under `elapsed` is a caller error rather than a
-  // state to render creatively -- "in Xm" keeps it truthful without inventing a
-  // fourth variant.
-  if (deltaSeconds < 0) {
-    return { text: `in ${formatMagnitude(magnitude)}`, iso, seconds: Math.floor(magnitude) }
+  // elapsed. An age is never in the future and never "0s" (system_3 #15073,
+  // design ruling c98491 on #15072). Under one second old, or later than now by
+  // any amount, it reads "just now", with no "ago". On a page a future age reads
+  // as a fact about the thing ("Updated in 4s"), and nobody can act on it
+  // (c68092): it is clock skew, or a stamp set between two ticks. The true
+  // instant stays in `iso`, so the tooltip still shows it. `seconds` is 0, so
+  // the live tick stays at 1s and the reading moves to "1s ago" on time.
+  if (deltaSeconds < 1) {
+    return { text: 'just now', iso, seconds: 0 }
   }
   return { text: `${formatMagnitude(magnitude)} ago`, iso, seconds: Math.floor(magnitude) }
 }

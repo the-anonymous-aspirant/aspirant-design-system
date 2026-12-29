@@ -192,6 +192,16 @@ const makeHighlight = (hljs) => (code, language) => {
 // by an agent or a tool — i.e. it is untrusted. Escaping at the renderer is the
 // narrow fix: markdown still renders, `<script>` renders as visible text.
 //
+// The one exception is an HTML COMMENT. It is markup the writer hid from the
+// reader on purpose (a gate marker such as `<!-- no-ask -->`), and a markdown
+// renderer that shows raw HTML shows no comment either. Printing it as text
+// puts machine noise on the reader's first line (system_3 #15174). So a
+// complete `<!-- … -->` is removed from the raw token, and whatever is left is
+// escaped exactly as before. Removing text before escaping cannot let markup
+// through (`<scr<!-- -->ipt>` leaves `<script>`, which is then escaped). An
+// unterminated `<!--` is not a comment, so it stays visible text.
+const stripHtmlComments = (raw) => raw.replace(/<!--[\s\S]*?-->/g, '')
+//
 // This is also what makes the template's two `v-html` sites safe, and they are
 // the reason this component exists at all — it renders a body it must first
 // parse. Neither interpolates unescaped input: the markdown branch goes through
@@ -223,7 +233,10 @@ const loadContentLibs = () => {
       marked.use({
         renderer: {
           html(token) {
-            return escapeHtml(typeof token === 'string' ? token : token.raw)
+            const raw = typeof token === 'string' ? token : token.raw
+            const kept = stripHtmlComments(raw)
+            // A token that was only comments renders nothing, not a blank line.
+            return kept.trim() ? escapeHtml(kept) : ''
           },
           code(token) {
             const lang = (token.lang || '').split(/\s+/)[0]

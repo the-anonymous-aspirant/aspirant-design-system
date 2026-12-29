@@ -171,6 +171,35 @@ test('raw HTML in the body is escaped, not executed', async ({ page }) => {
   await expect(page.locator('#probe-hostile strong')).toHaveCount(1)
 })
 
+// An HTML comment is the one raw-HTML token not shown: it is markup the writer
+// hid from the reader (a gate marker such as `<!-- no-ask -->`, system_3
+// #15174). Everything else stays escaped and visible, as above.
+test('an HTML comment is not shown; every other raw HTML is still escaped', async ({ page }) => {
+  await open(page, 'light')
+  const probe = page.locator('#probe-comments')
+  const text = await probe.innerText()
+  // The leading marker and the multi-line one are gone, and so is the inline one.
+  expect(text).not.toContain('no-ask')
+  expect(text).not.toContain('multi-line marker')
+  expect(text).not.toContain('inline note')
+  // The first thing the reader sees is the writer's first sentence.
+  expect(text.trimStart().startsWith('Step 2 (R2): no decompose.')).toBe(true)
+  // The text around an inline comment is kept.
+  expect(text).toContain('Before')
+  expect(text).toContain('after, and')
+  // A comment inside a tag cannot assemble a live one: what is left is escaped.
+  await expect(probe.locator('script')).toHaveCount(0)
+  expect(await page.evaluate(() => window.__XSS_C)).toBeUndefined()
+  expect(text).toContain('<script>window.__XSS_C = true</script>')
+  // An unterminated `<!--` is not a comment: it stays visible text.
+  expect(text).toContain('then an open <!-- with no close')
+  // A comment-only block leaves no empty paragraph behind.
+  const empty = await probe
+    .locator('p')
+    .evaluateAll((ps) => ps.filter((p) => !p.textContent.trim()).length)
+  expect(empty).toBe(0)
+})
+
 // --- §3.84: markdown link href hardening -------------------------------------
 // marked ships no URL sanitiser since v5, so before the link() override a
 // `[x](javascript:…)` rendered as a live `<a href="javascript:…">`. These

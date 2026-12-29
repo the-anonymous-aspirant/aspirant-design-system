@@ -6,6 +6,20 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspContent: a stored HTML comment is not shown** (system_3 #15193, from
+  UX walk finding X:1 on #15174; rule D2, what is shown is what was meant for
+  the reader).
+  - Markdown mode escaped every raw-HTML token, so a body opening with a gate
+    marker such as `<!-- no-ask -->` printed that line as text above the
+    writer's first sentence.
+  - A complete `<!-- … -->` is now removed from the raw token before it is
+    escaped. A token that was only comments renders nothing.
+  - Every other raw HTML is still escaped and visible. A comment inside a tag
+    cannot assemble markup (`<scr<!-- -->ipt>` renders as the text
+    `<script>`), and an unterminated `<!--` stays text.
+  - Consumers: any surface that renders stored markdown through `AspContent`
+    stops printing HTML comments. There is no new prop.
+
 - **AspTimeSince: an elapsed age is never in the future, and the live clock
   catches up when its input changes** (system_3 #15073; design ruling c98491
   on #15072, §3.10's `AspTimeSince` row).

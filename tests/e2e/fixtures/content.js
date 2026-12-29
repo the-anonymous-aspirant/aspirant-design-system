@@ -65,6 +65,21 @@ const HOSTILE = [
   'Markdown still renders **normally** around it.',
 ].join('\n')
 
+// An HTML comment is markup hidden from the reader (system_3 #15174): a
+// leading gate marker, an inline one, a comment smuggled inside a tag, and
+// an unterminated one, which is not a comment and stays visible.
+const COMMENTS = [
+  '<!-- no-ask -->',
+  'Step 2 (R2): no decompose.',
+  '',
+  'Before <!-- inline note --> after, and <scr<!-- x -->ipt>window.__XSS_C = true</script> stays text.',
+  '',
+  '<!-- a',
+  'multi-line marker -->',
+  '',
+  'Last paragraph, then an open <!-- with no close',
+].join('\n')
+
 // §3.84: an untrusted markdown link destination must not survive as a live
 // href when its scheme is dangerous. Safe hrefs stay clickable; unsafe ones
 // (including case-, whitespace- and entity-obfuscated `javascript:`) are
@@ -130,6 +145,9 @@ createApp({
         ]),
         h('div', { id: 'probe-hostile', 'data-surface': 'content-hostile' }, [
           h(AspContent, { content: HOSTILE, type: 'markdown' }),
+        ]),
+        h('div', { id: 'probe-comments', 'data-surface': 'content-comments' }, [
+          h(AspContent, { content: COMMENTS, type: 'markdown' }),
         ]),
         h('div', { id: 'probe-links', 'data-surface': 'content-links' }, [
           h(AspContent, { content: LINKS, type: 'markdown' }),

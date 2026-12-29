@@ -666,7 +666,10 @@ a different surface. The ramp is re-mapped onto DS tokens and every colour is me
 both resolved code surfaces in `tests/e2e/content.spec.js`.
 
 Raw HTML in the body is **escaped, not passed through**: `marked` has shipped no sanitiser
-since v5 and an artifact body is written by an agent or a tool.
+since v5 and an artifact body is written by an agent or a tool. The one exception is a
+complete HTML comment (`<!-- … -->`), which is **not shown**: it is markup the writer hid
+from the reader, such as a gate marker (system_3 #15174). It is removed before escaping, so
+nothing it surrounded can become markup. An unterminated `<!--` stays visible text.
 
 **A wide table or fenced block scrolls in its own box** (§3.162 Decision 7; system_3 #14508,
 design ack c93013 on #14319). A block in the rendered markdown that is wider than its column

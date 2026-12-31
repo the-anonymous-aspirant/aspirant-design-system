@@ -474,10 +474,19 @@ export const selectTimeTicks = ({ timestamps = [], plotWidth = 0, measureLabel }
   // FINEST that fits, so the ladder is walked ascending and the first hit wins.
   // Coarsest-available would satisfy the arithmetic and miss the point: the
   // complaint was too FEW labels.
-  const interval = TICK_LADDER.find((I) => Math.floor(span / I) + 1 <= budget)
+  //
+  // Never finer than the series' own bucket (`span / (n - 1)`, the same width
+  // `nearestIndex` below uses), because a step below it has no boundary of
+  // the series' own: `nearestIndex` maps that boundary onto a neighbouring
+  // bucket instead, labelling a bucket with a boundary that is not its own
+  // (#15342). A day-bucket series with budget to spare could otherwise land
+  // on a 12h step, scattering a `12:00` mark onto the nearest midnight bucket
+  // for the real midnight mark to overwrite, and losing the day-rung format
+  // (`interval === DAY`, formatTick above) along the way.
+  const bucket = span / (n - 1)
+  const interval = TICK_LADDER.find((I) => I >= bucket && Math.floor(span / I) + 1 <= budget)
   if (!interval) return endpointsOnly()
 
-  const bucket = span / (n - 1)
   const nearestIndex = (mark) => {
     const i = Math.round((mark - start) / bucket)
     if (i < 0 || i > n - 1) return -1

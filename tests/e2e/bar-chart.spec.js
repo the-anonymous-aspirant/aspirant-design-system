@@ -193,6 +193,7 @@ test.describe('P8: denser axis labels', () => {
 // ---------------------------------------------------------------------------
 const MIN = 60_000
 const HR = 60 * MIN
+const DAY = 24 * HR
 
 /**
  * UTC wall-clock series. The axis's clock is UTC in every viewer's zone
@@ -420,6 +421,26 @@ for (const zone of ZONES) {
           selectTimeTicks({ timestamps: hourly(73), plotWidth: 4 * slot, measureLabel: measure7 })
         )
         expect(chosen.map((c) => c.index)).toEqual([0, 24, 48, 72])
+        for (const { label } of chosen) expect(label).toMatch(/^[A-Z][a-z]{2}$/)
+        expect(new Set(chosen.map((c) => c.label)).size).toBe(4)
+      })
+
+      test('a 4-bucket day series picks the day rung even when a 12h step would fit the budget (#15342)', () => {
+        // Regression: with no floor at the series' own bucket, a day-bucket
+        // series with room to spare picked 12h — the finest step that FIT the
+        // budget, per Decision 2, but finer than the series itself can place a
+        // boundary on. formatTick's day-rung rule (`interval === DAY`, c86114
+        // clause 2) only applies at the DAY rung, so every tick fell back to
+        // the two-line midnight form `['00:00', day]`, and the 12:00 boundary —
+        // which lands on no bucket of its own — got `nearestIndex`-mapped onto
+        // the nearest midnight bucket, for the real midnight mark to then
+        // overwrite.
+        const timestamps = Array.from({ length: 4 }, (_, i) => at(0) + i * DAY)
+        const slot = measure7('00:00') + 12
+        const plotWidth = 7 * slot // budget 7: fits both a 12h step (needs 7) and DAY (needs 4)
+
+        const chosen = pick(selectTimeTicks({ timestamps, plotWidth, measureLabel: measure7 }))
+        expect(chosen.map((c) => c.index)).toEqual([0, 1, 2, 3])
         for (const { label } of chosen) expect(label).toMatch(/^[A-Z][a-z]{2}$/)
         expect(new Set(chosen.map((c) => c.label)).size).toBe(4)
       })

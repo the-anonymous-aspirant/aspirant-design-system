@@ -3,6 +3,8 @@
 //   ?collapsed=1   start in the 60px rail
 //   ?long=1        a 3000px page, so the sidebar's own end is below the fold
 //   ?standalone=1  a bare AspSidebar (no shell), for the mobile ✕ check
+//   ?many=1        30 entries, a list taller than the viewport (#15316)
+//   ?nofooter=1    no sidebar-footer slot, as the system_3 console mounts it
 import { createApp, h, ref } from 'vue'
 
 import '../../../build/tokens.css'
@@ -11,10 +13,15 @@ import { AspAppShell, AspSidebar, AspSidebarLink } from '../../../src/index.js'
 const q = new URLSearchParams(location.search)
 const collapsed = ref(q.get('collapsed') === '1')
 const long = q.get('long') === '1'
+const many = q.get('many') === '1'
+const noFooter = q.get('nofooter') === '1'
 
+const LABELS = many
+  ? Array.from({ length: 30 }, (_, i) => `Entry ${i + 1}`)
+  : ['Overview', 'Tasks', 'Agents', 'Processes']
 const links = () =>
-  ['Overview', 'Tasks', 'Agents', 'Processes'].map((label, i) =>
-    h(AspSidebarLink, { to: `#${label}`, label, icon: ['⌂', '☰', '◉', '⚙'][i] }),
+  LABELS.map((label, i) =>
+    h(AspSidebarLink, { to: `#${label}`, label, icon: ['⌂', '☰', '◉', '⚙'][i % 4] }),
   )
 
 const brand = ({ collapsed: c }) =>
@@ -41,7 +48,7 @@ createApp({
             {
               'sidebar-header': brand,
               sidebar: links,
-              'sidebar-footer': footer,
+              ...(noFooter ? {} : { 'sidebar-footer': footer }),
               header: () => h('h1', { 'data-test': 'page-title', style: 'margin:0' }, 'system_3'),
               default: () => h('div', { style: long ? 'height:3000px' : '' }, 'Main content'),
             },

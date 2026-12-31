@@ -73,6 +73,12 @@ collapsed rail, where the label is hidden, each `AspSidebarLink` shows its label
 accessible name is unchanged. A consumer no longer passes `title`. An expanded link renders as
 before.
 
+**Desktop column** (§3.12, system_3 #15316). From 768px up the sidebar is a viewport-tall
+column (`height: 100dvh`, sticky at the top) that stays in view on a long page. The links
+scroll inside it, and the collapse chevron sits in a band below them that the list cannot
+reach. Exactly one rule separates the list from that band: the `footer` slot's top border
+when the slot is shown, otherwise the band's own.
+
 Reference: `aspirant-client/src/components/sidebar/Sidebar.vue`, `SidebarLink.vue`.
 
 ### 5. `AspInput` — built

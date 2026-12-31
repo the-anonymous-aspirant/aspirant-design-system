@@ -268,3 +268,76 @@ test('the mobile overlay still opens from the menu and closes on its scrim (#918
   await expect(page.locator('.sidebar-overlay')).toHaveCount(0)
   await expect(page.locator('aside.sidebar--mobile-hidden')).toHaveCount(1)
 })
+
+// #15316 (12-29 walk X:5, design ack c100264): with a list taller than the
+// viewport, the sticky chevron sat over whichever entry reached the viewport's
+// bottom edge. The sidebar is now a viewport-tall column whose list scrolls
+// inside it, and the chevron sits in a footer band below the list. A raw
+// rect-vs-entry test cannot tell: an entry scrolled past the list's clip still
+// has a box under the band. So, per c100264, at each list and page scroll
+// position: the toggle starts at or below the list's bottom, the list ends
+// inside the viewport, and the toggle is inside the viewport.
+const sidebarGeometry = (page) =>
+  page.evaluate(() => {
+    const list = document.querySelector('aside .sidebar__links').getBoundingClientRect()
+    const t = document.querySelector('aside .sidebar__toggle').getBoundingClientRect()
+    return { listBottom: list.bottom, top: t.top, bottom: t.bottom, left: t.left, right: t.right, vw: innerWidth, vh: innerHeight }
+  })
+
+for (const [width, height] of [
+  [1440, 900],
+  [768, 600],
+]) {
+  for (const footer of ['footer', 'nofooter']) {
+    test(`a list taller than the viewport scrolls; the toggle stays below it and in view, ${width}x${height} ${footer} (#15316)`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await open(page, `?many=1&long=1${footer === 'nofooter' ? '&nofooter=1' : ''}`)
+      // Positive control: the list really scrolls inside its own box.
+      const scroll = await page.locator('aside .sidebar__links').evaluate((el) => [el.scrollHeight, el.clientHeight])
+      expect(scroll[0], 'the list overflows its box').toBeGreaterThan(scroll[1])
+      for (const pageAt of ['top', 'end']) {
+        for (const listAt of ['top', 'bottom']) {
+          await page.evaluate(
+            ([p, l]) => {
+              window.scrollTo(0, p === 'top' ? 0 : document.scrollingElement.scrollHeight)
+              const list = document.querySelector('aside .sidebar__links')
+              list.scrollTop = l === 'top' ? 0 : list.scrollHeight
+            },
+            [pageAt, listAt],
+          )
+          const g = await sidebarGeometry(page)
+          const where = `page ${pageAt}, list ${listAt}`
+          expect(g.top, `${where}: the toggle starts at or below the list`).toBeGreaterThanOrEqual(g.listBottom - 0.5)
+          expect(g.listBottom, `${where}: the list ends inside the viewport`).toBeLessThanOrEqual(g.vh + 0.5)
+          expect(g.top, `${where}: the toggle is in view`).toBeGreaterThanOrEqual(0)
+          expect(g.bottom, `${where}: the toggle is in view`).toBeLessThanOrEqual(g.vh + 0.5)
+          expect(g.left).toBeGreaterThanOrEqual(0)
+          expect(g.right).toBeLessThanOrEqual(g.vw + 0.5)
+        }
+      }
+      // Reachable: at the page's end the chevron still folds the rail.
+      const toggle = page.locator('aside .sidebar__toggle')
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-label', 'Expand sidebar')
+    })
+  }
+}
+
+test('one rule between the list and the toggle band: the footer slot\'s, else the band\'s (#15316)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const rules = () =>
+    page.evaluate(() => {
+      const w = (sel) => {
+        const el = document.querySelector(sel)
+        return el && getComputedStyle(el).display !== 'none' ? parseFloat(getComputedStyle(el).borderTopWidth) : null
+      }
+      return { footer: w('aside .sidebar__footer'), band: w('aside .sidebar__toggle-band') }
+    })
+  await open(page, '?many=1')
+  expect(await rules()).toEqual({ footer: 1, band: 0 })
+  await open(page, '?many=1&nofooter=1')
+  expect(await rules()).toEqual({ footer: null, band: 1 })
+  // Collapsed, the footer slot hides, so the band carries the rule again.
+  await open(page, '?many=1&collapsed=1')
+  expect(await rules()).toEqual({ footer: null, band: 1 })
+})

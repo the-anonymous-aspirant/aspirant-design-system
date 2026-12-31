@@ -80,16 +80,17 @@ watch(isMobile, (nowMobile, wasMobile) => {
     <div v-if="$slots.footer" class="sidebar__footer">
       <slot name="footer" :collapsed="railCollapsed" />
     </div>
-    <button
-      v-if="showToggle"
-      class="sidebar__toggle"
-      type="button"
-      :aria-expanded="!collapsed"
-      :aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
-      @click="toggle"
-    >
-      <span aria-hidden="true">{{ isMobile ? '✕' : (collapsed ? '›' : '‹') }}</span>
-    </button>
+    <div v-if="showToggle" class="sidebar__toggle-band">
+      <button
+        class="sidebar__toggle"
+        type="button"
+        :aria-expanded="!collapsed"
+        :aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+        @click="toggle"
+      >
+        <span aria-hidden="true">{{ isMobile ? '✕' : (collapsed ? '›' : '‹') }}</span>
+      </button>
+    </div>
   </aside>
 </template>
 
@@ -164,16 +165,46 @@ watch(isMobile, (nowMobile, wasMobile) => {
   box-shadow: var(--shadow-focus);
 }
 
-/* Desktop (§3.12): a muted chevron pinned at the sidebar's BOTTOM edge, inside
-   the rail, so it can never sit over the consumer's header title (it used to be
-   absolute at the top, outset 16px past the edge, and did -- system_3 #7972).
-   The sidebar is min-height 100vh in a stretched row, so on a long page its
-   end is below the fold; sticky keeps the chevron at the visible bottom. The
-   card background lets it read cleanly over anything that scrolls beneath. */
-.sidebar:not(.sidebar--mobile) .sidebar__toggle {
+/* Desktop (§3.12): the sidebar is a viewport-tall column that stays in view on a
+   long page, and its list scrolls inside it (system_3 #15316, design ack c100264
+   on 12-29 walk finding X:5). Before, the aside was min-height 100vh and grew
+   with its list, so the list never scrolled and a sticky chevron sat over
+   whichever entry reached the viewport's bottom edge ("Artifacts" at 1440 with
+   Agents open). 100dvh after 100vh: on a tablet (the rail starts at 768px) the
+   browser toolbars make 100vh taller than what is visible. */
+.sidebar:not(.sidebar--mobile) {
   position: sticky;
-  bottom: 0;
-  align-self: center;
+  top: 0;
+  align-self: flex-start;
+  min-height: 0;
+  height: 100vh;
+  height: 100dvh;
+}
+.sidebar:not(.sidebar--mobile) .sidebar__header,
+.sidebar:not(.sidebar--mobile) .sidebar__footer,
+.sidebar:not(.sidebar--mobile) .sidebar__toggle-band {
+  flex-shrink: 0;
+}
+/* A flex item's min-height defaults to its content; 0 lets the list shrink to
+   the space left and scroll, so nothing below it is pushed out of the column. */
+.sidebar:not(.sidebar--mobile) .sidebar__links {
+  min-height: 0;
+}
+
+/* The chevron sits in a footer band below the list, which the list cannot
+   reach, at the sidebar's BOTTOM edge (§3.12), inside the rail, never over the
+   consumer's header title (system_3 #7972) or an entry (#15316). One rule
+   separates the list from the band: the band's own, or, when the consumer's
+   footer slot is shown above it, that slot's border-top and no second one. */
+.sidebar:not(.sidebar--mobile) .sidebar__toggle-band {
+  display: flex;
+  justify-content: center;
+  border-top: 1px solid var(--surface-card-inner);
+}
+.sidebar:not(.sidebar--mobile):not(.sidebar--collapsed) .sidebar__footer + .sidebar__toggle-band {
+  border-top: none;
+}
+.sidebar:not(.sidebar--mobile) .sidebar__toggle {
   margin: var(--space-xs) 0 var(--space-sm);
   border: none;
   border-radius: var(--radius-md);

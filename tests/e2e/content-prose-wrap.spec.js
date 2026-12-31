@@ -16,6 +16,7 @@ const open = async (page, theme) => {
     waitUntil: 'networkidle',
   })
   await expect(page.locator('#prose pre')).toHaveCount(1)
+  await expect(page.locator("#bubble .asp-content__prose")).toHaveCount(1)
 }
 
 for (const theme of ['light', 'dark']) {
@@ -71,4 +72,24 @@ test('a table cell holding the token keeps `normal`, so the table scrolls in its
   expect(g.tdWrap).toBe('normal')
   expect(g.scrolls).toBe(true)
   expect(g.scrollerRight).toBeLessThanOrEqual(g.sectionRight + 0.5)
+})
+
+test("a chat bubble's prose keeps the bubble's `anywhere`, and the token stays inside it (c100535)", async ({
+  page,
+}) => {
+  await open(page, 'light')
+  const g = await page.locator('#bubble').evaluate((section) => {
+    const bubble = section.querySelector('.chat-bubble__content')
+    const prose = bubble.querySelector('.asp-content__prose')
+    return {
+      wrap: getComputedStyle(prose).overflowWrap,
+      proseScroll: prose.scrollWidth,
+      proseClient: prose.clientWidth,
+      bubbleRight: bubble.getBoundingClientRect().right,
+      sectionRight: section.getBoundingClientRect().right,
+    }
+  })
+  expect(g.wrap).toBe('anywhere')
+  expect(g.proseScroll, JSON.stringify(g)).toBeLessThanOrEqual(g.proseClient)
+  expect(g.bubbleRight).toBeLessThanOrEqual(g.sectionRight + 0.5)
 })

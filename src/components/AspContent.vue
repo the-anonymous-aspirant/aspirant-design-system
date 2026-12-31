@@ -698,9 +698,11 @@ onBeforeUnmount(disconnectWide)
  * `pre`, `pre code` and the table cells reset to `normal`, so a code block and
  * a table still scroll in their own box (§3.162 Decision 7).
  *
- * A consumer that sets this box as a flex or grid item with `min-width: auto`
- * still needs `min-width: 0` on the item: `break-word` does not lower the
- * min-content width that sizes it. That is the page's layout, not this rule.
+ * AspChatBubble re-asserts `anywhere` on the prose it holds (c100535). A page
+ * that still widens needs `min-width: 0` on the nearest flex or grid item above
+ * this content that is not a scroll container (`.asp-content` is one, so its
+ * own minimum is already 0): `break-word` does not lower the min-content width
+ * that sizes it. That is the page's layout, not this rule.
  */
 .asp-content__prose {
   overflow-wrap: break-word;

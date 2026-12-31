@@ -113,6 +113,12 @@ const LONG_BODY = Array.from(
 // column; wrapped in a link, a tap opens it at full size.
 const WIDE_IMAGE = `A 1440px screenshot in a 390px column:\n\n![wide screenshot](${WIDE_SHOT})\n\nWrapped in a link:\n\n[![wide screenshot](${WIDE_SHOT})](${WIDE_SHOT})`
 
+// A bare token wider than a phone's column, with no break point (system_3
+// #15330): it breaks inside the column, and the same token in a fenced block
+// keeps that block's own horizontal scroll.
+const LONG_BARE_TOKEN_TEXT = 'adherence.fleet_rule_stopped.system_3_engineer.dwell_window4'
+const LONG_BARE_TOKEN = `The filer keys on ${LONG_BARE_TOKEN_TEXT} for this row.\n\n\`\`\`\n${LONG_BARE_TOKEN_TEXT}\n\`\`\``
+
 // An inline code span longer than a phone's column (system_3 #9770, UX walk
 // 2026-11-02 C1). It wraps rather than forcing the column to scroll sideways;
 // the fenced block below it keeps its own horizontal scroll.
@@ -233,6 +239,12 @@ Markdown still renders **normally** around it.
       </div>
     </Variant>
 
+    <Variant title="Long bare token in a 318px column (breaks inside; its pre scrolls)">
+      <div class="phone-column phone-column--gutters">
+        <AspContent :content="LONG_BARE_TOKEN" type="markdown" />
+      </div>
+    </Variant>
+
     <Variant title="Wide table and code in a 390px column (each scrolls in its own box)">
       <div class="phone-column">
         <AspContent :content="WIDE_TABLE" type="markdown" />
@@ -338,6 +350,10 @@ Markdown still renders **normally** around it.
 
 .phone-column {
   width: 390px;
+}
+/* A 390px phone's reading column, less its page gutters (#15330). */
+.phone-column--gutters {
+  width: 318px;
 }
 
 .note {

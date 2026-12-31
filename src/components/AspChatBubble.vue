@@ -215,6 +215,18 @@ const isOwn = computed(() => props.kind === 'operator' || props.kind === 'user')
 }
 
 /*
+ * AspContent's prose sets `overflow-wrap: break-word` on itself (system_3
+ * #15330), which would override the `anywhere` it inherits from the rule
+ * above, and grow a bubble's min-content. A bubble's prose does not overflow,
+ * so it keeps `anywhere` (design correction c100535 on #15330). At (0,3,0) this
+ * outranks AspContent's (0,2,0) prose rule; the cell reset below and
+ * AspContent's own `pre` and cell resets still win on those elements.
+ */
+.chat-bubble__content :deep(.asp-content__prose) {
+  overflow-wrap: anywhere;
+}
+
+/*
  * A table cell breaks between words only (system_3 #14508; design ack c93013
  * on #14319, item 3). A cell inherited `anywhere` from the rule above, which
  * let it shrink below its longest word: a wide table squeezed every word to

@@ -6,6 +6,26 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspSidebar: the collapse chevron sits in a footer band the list cannot
+  reach** (system_3 #15316, from UX walk finding X:5 on #15207; design ack
+  c100264, §3.12's chevron "at the sidebar's bottom edge").
+  - The desktop aside was `min-height: 100vh` and grew with its list, so the
+    list never scrolled. Once an open group made the list taller than the
+    viewport, the `position: sticky` chevron sat over whichever entry
+    reached the viewport's bottom edge.
+  - On desktop (768px and up) the aside is now a viewport-tall column
+    (`position: sticky; top: 0; height: 100vh`, then `100dvh`) that stays in
+    view on a long page. The list scrolls inside it, with the scrollbar it
+    already styled. The chevron sits in normal flow in a band below the list.
+  - One rule separates the list from the band: the `footer` slot's
+    `border-top` when that slot is shown, otherwise the band's own.
+  - Unchanged: the mobile overlay and its ✕, the rail widths, and the
+    `footer` slot's content. The toggle is now wrapped in
+    `.sidebar__toggle-band`, so a selector that matched it as a direct child
+    of the aside no longer matches. No consumer here does that.
+  - Consumers: the system_3 console and aspirant-explorer, both through
+    `AspAppShell`. There is no new prop.
+
 - **AspContent: a stored HTML comment is not shown** (system_3 #15193, from
   UX walk finding X:1 on #15174; rule D2, what is shown is what was meant for
   the reader).

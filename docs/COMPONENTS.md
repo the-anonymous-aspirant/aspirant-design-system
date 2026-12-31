@@ -696,6 +696,12 @@ itself, so it gets only the holder (`.asp-content__wide--code`).
   `class` flips on `<html>`.
 - **Scope.** Only the `v-html` subtree is wrapped, never a node Vue patches itself, so the
   `type="code"` body keeps its own scroll and gets no fade.
+- **A token wider than its column breaks inside it** (system_3 #15330). The prose takes
+  `overflow-wrap: break-word`, so a bare path, URL or key with no break point wraps rather than
+  scrolling the page sideways. Only a token that cannot fit breaks, and min-content sizing is
+  unchanged. A fenced block and a table cell reset to `normal` and keep their own scroll. A
+  consumer that lays the content out as a flex or grid item still needs `min-width: 0` on that
+  item: `break-word` does not lower the min-content width that sizes it.
 - **Cells break at words.** A cell, and code in it, takes `overflow-wrap: normal`. Inline code
   elsewhere breaks anywhere (#9770), and so does a chat bubble's text; a cell that took either
   could shrink below its longest word, and a wide table then squeezed instead of scrolling.

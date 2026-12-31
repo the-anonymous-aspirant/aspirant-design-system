@@ -688,6 +688,24 @@ onBeforeUnmount(disconnectWide)
  * reset must stay element-agnostic or its specificity beats the rhythm rule and
  * every block renders flush against the next.
  */
+/*
+ * A token wider than its column breaks inside it (system_3 #15330, design ack
+ * c100518; D11, §3.122 P3). Without it, a bare path, URL or `Signal-Key:` line
+ * with no break point ran out of the column, and at 390 the page scrolled
+ * sideways. `break-word`, not `anywhere`: only a token that cannot fit breaks,
+ * and min-content sizing is unchanged, so a table column is not shrunk by the
+ * prose in its cells. Inline `code` keeps its own `anywhere` (below), and
+ * `pre`, `pre code` and the table cells reset to `normal`, so a code block and
+ * a table still scroll in their own box (§3.162 Decision 7).
+ *
+ * A consumer that sets this box as a flex or grid item with `min-width: auto`
+ * still needs `min-width: 0` on the item: `break-word` does not lower the
+ * min-content width that sizes it. That is the page's layout, not this rule.
+ */
+.asp-content__prose {
+  overflow-wrap: break-word;
+}
+
 .asp-content__prose :deep(> *) {
   margin: 0;
 }
@@ -973,6 +991,11 @@ onBeforeUnmount(disconnectWide)
   background: none;
   border-radius: 0;
   font-size: inherit;
+  overflow-wrap: normal;
+}
+/* #15330: the block itself declines the prose's `break-word` too, so the rule
+   holds whatever `white-space` a consumer gives a `pre`. */
+.asp-content__prose :deep(pre) {
   overflow-wrap: normal;
 }
 

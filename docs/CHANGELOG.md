@@ -6,6 +6,20 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspContent: a token wider than its column breaks inside it** (system_3
+  #15330, the general form of #15209's T:2; design ack c100518, D11, §3.122
+  P3).
+  - `.asp-content__prose` takes `overflow-wrap: break-word`. Before, only
+    inline `code` wrapped, so a bare path, URL or `Signal-Key:` line with no
+    break point ran out of its column, and at 390 the page scrolled sideways.
+  - `break-word`, not `anywhere`: only a token that cannot fit breaks, and
+    min-content sizing is unchanged.
+  - Unchanged: inline `code` keeps `anywhere`; `pre`, `pre code` and table
+    cells keep `normal`, so a code block and a table still scroll in their
+    own box.
+  - A consumer whose prose box is a flex or grid item with `min-width: auto`
+    still needs `min-width: 0` on that item.
+
 - **AspSidebar: the collapse chevron sits in a footer band the list cannot
   reach** (system_3 #15316, from UX walk finding X:5 on #15207; design ack
   c100264, §3.12's chevron "at the sidebar's bottom edge").

@@ -795,7 +795,8 @@ API — two named slots and a controlled `open`:
 
 Props: `open` (Boolean), `ratio` (`1:1` default | `2:1` primary-weighted — a closed set, because
 arbitrary widths are how surfaces drift apart), `secondaryLabel` (accessible name for the detail
-region), `closeLabel`. Emits `close` on Escape and on the ✕ control.
+region), `closeLabel`, `pinPrimary` (Boolean, default `false`; see below). Emits `close` on
+Escape and on the ✕ control.
 
 Layout: mobile-first, `min-width` queries only. **< `md`** it is a stacked column — the secondary
 is a full-width sheet below the primary, and opening it scrolls it into view. **≥ `md`** it is a
@@ -803,6 +804,16 @@ row: two panes split by the ratio with a `--space-lg` gutter, **each scrolling i
 The primary is always rendered and never re-created, so its scroll position survives an
 open → close → open cycle (AC3) — the defect the pane exists to avoid. Closed, the primary is the
 sole child and `flex:1` gives it the full width with no reserved gap (AC5).
+
+**`pinPrimary`** (§3.204 Decision 2, system_3 #15491): **< `md`**, the stacked primary pane is
+`position: sticky; top: 0` above the secondary, so it stays at the top of the page while the
+reader scrolls through the detail. It pins only while it is at most 40% of the viewport's height
+(a `ResizeObserver` on the pane against `window.innerHeight`, re-read on resize, sets
+`split-pane--pinned`); a taller primary scrolls with the page. While pinned it paints
+`--surface-page`, the one stated exception to the inheritor role below: a pinned layer has to hide
+what passes beneath it. Opening the secondary lands its top just below the pinned pane
+(`scroll-margin-top`). **≥ `md`** it changes nothing. `tests/e2e/split-pane-pin.spec.js` reads
+it back at 390×844 and 1440×900, against a `pinPrimary`-off control.
 
 The ✕ control keeps a 44px hit area inside the pane. It is pulled up by `--space-xs` to line
 its glyph up with the card's corner, but never out past the end edge: at `md` and up the pane is

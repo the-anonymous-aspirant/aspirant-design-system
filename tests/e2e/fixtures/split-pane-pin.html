@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AspSplitPane pinPrimary fixture</title>
+<script>
+  if (new URLSearchParams(location.search).get('theme') === 'dark')
+    document.documentElement.setAttribute('data-theme', 'dark')
+</script>
+<style>
+  /* The page is the one scroller (D11): no bounded wrapper around the pane. */
+  html, body { margin: 0; }
+  body { background: var(--surface-page); color: var(--text-body); }
+</style>
+<div id="app"></div>
+<script type="module" src="./split-pane-pin.js"></script>

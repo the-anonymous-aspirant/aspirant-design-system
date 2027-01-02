@@ -186,6 +186,31 @@ const detailOf = (state) => ITEMS.concat(LONG).find((i) => i.id === state.value)
         </AspSplitPane>
       </div>
     </Variant>
+
+    <Variant title="Stacked, primary pinned (pinPrimary)">
+      <p class="sp-note">
+        Narrow the preview below <code>768px</code> and scroll: with <code>pinPrimary</code> the
+        stacked primary pane sticks to the top of the page while the detail scrolls beneath it
+        (§3.204 Decision 2), and paints <code>--surface-page</code> so nothing shows through. It
+        pins only while it is at most 40% of the viewport high; a taller primary scrolls with the
+        page. From <code>md</code> up the prop has no effect.
+      </p>
+      <div class="sp-demo sp-demo--page">
+        <AspSplitPane :open="true" pin-primary secondary-label="Panel">
+          <template #primary>
+            <AspCard>
+              <AspHeading :level="2" color="heading">Board</AspHeading>
+              <p>The view a change further down acts on.</p>
+            </AspCard>
+          </template>
+          <template #secondary>
+            <AspList aria-label="Settings">
+              <AspListItem v-for="i in LONG" :key="i.id" :label="i.label" :meta="i.meta" />
+            </AspList>
+          </template>
+        </AspSplitPane>
+      </div>
+    </Variant>
   </Story>
 </template>
 
@@ -201,6 +226,12 @@ const detailOf = (state) => ITEMS.concat(LONG).find((i) => i.id === state.value)
 
 .sp-demo--tall {
   height: 26rem;
+}
+
+/* The pinned variant sits on the page, the one scroller (D11): no bounded
+   height, so the pane sticks to the preview's own scroll. */
+.sp-demo--page {
+  height: auto;
 }
 
 .sp-hint,

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { useMobile } from '../composables/useMobile.js'
 
@@ -42,19 +42,85 @@ const props = defineProps({
   secondaryLabel: { type: String, default: 'Detail' },
   /** aria-label for the ✕ close control. */
   closeLabel: { type: String, default: 'Close detail' },
+  /**
+   * Below `md`, keep the stacked primary pane stuck to the top of the page
+   * while the reader scrolls through the secondary (§3.204 Decision 2, system_3
+   * #15491). Pins only while the primary is at most PIN_MAX_SHARE of the
+   * viewport's height; a taller primary scrolls with the page. No effect from
+   * `md` up, where the panes sit side by side.
+   */
+  pinPrimary: { type: Boolean, default: false },
 })
+
+// The height cap for pinPrimary: a pinned pane taller than this share of the
+// viewport would leave too little room to read the secondary beneath it.
+const PIN_MAX_SHARE = 0.4
 
 const emit = defineEmits(['close'])
 
 const { isMobile } = useMobile()
 
 const secondary = ref(null)
+const primary = ref(null)
 // The element focus returns to on close. Captured at OPEN, not at close: by the
 // time the pane closes the trigger may have re-rendered, and reading
 // activeElement then gives the pane or <body>. Same reasoning as useFocusTrap.
 let opener = null
 
 const ratioClass = computed(() => `split-pane--ratio-${props.ratio.replace(':', '-')}`)
+
+// pinPrimary's height cap. Measured, not computed in CSS: a ResizeObserver on
+// the primary pane reads its height, and a window resize re-reads the
+// viewport's, so the class below follows both. The observer runs only while
+// the prop is on, so a default consumer pays nothing.
+const primaryHeight = ref(0)
+const viewportHeight = ref(0)
+let resizeObserver = null
+
+const readHeights = () => {
+  if (primary.value) primaryHeight.value = primary.value.getBoundingClientRect().height
+  if (typeof window !== 'undefined') viewportHeight.value = window.innerHeight
+}
+
+const startPinWatch = () => {
+  if (resizeObserver || typeof window === 'undefined' || !primary.value) return
+  readHeights()
+  window.addEventListener('resize', readHeights)
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(readHeights)
+    resizeObserver.observe(primary.value)
+  }
+}
+
+const stopPinWatch = () => {
+  if (typeof window !== 'undefined') window.removeEventListener('resize', readHeights)
+  if (resizeObserver) resizeObserver.disconnect()
+  resizeObserver = null
+}
+
+onMounted(() => {
+  if (props.pinPrimary) startPinWatch()
+})
+onBeforeUnmount(stopPinWatch)
+watch(
+  () => props.pinPrimary,
+  (on) => (on ? startPinWatch() : stopPinWatch())
+)
+
+// Pinned = asked for, stacked (below md), and within the height cap.
+const pinned = computed(
+  () =>
+    props.pinPrimary &&
+    isMobile.value &&
+    primaryHeight.value > 0 &&
+    primaryHeight.value <= viewportHeight.value * PIN_MAX_SHARE
+)
+
+// While pinned, the secondary scrolls in with its top just below the pinned
+// pane rather than under it: scrollIntoView honours scroll-margin-top.
+const secondaryStyle = computed(() =>
+  pinned.value ? { scrollMarginTop: `${primaryHeight.value}px` } : null
+)
 
 const requestClose = () => {
   if (props.open) emit('close')
@@ -107,7 +173,11 @@ watch(
     Base (mobile-first) layout is a column — primary, then the secondary sheet
     below it. The row layout arrives at `md` via min-width (§1.6).
   -->
-  <div class="split-pane" :class="[ratioClass, { 'split-pane--open': open }]" @keydown="onKeydown">
+  <div
+    class="split-pane"
+    :class="[ratioClass, { 'split-pane--open': open, 'split-pane--pinned': pinned }]"
+    @keydown="onKeydown"
+  >
     <!--
       Primary pane is ALWAYS rendered and is a stable element across open/close.
       That stability is what preserves its scroll position through an
@@ -115,7 +185,7 @@ watch(
       that is not re-created, and nothing here re-creates it — it only changes
       width as the sibling appears and disappears.
     -->
-    <div class="split-pane__primary">
+    <div ref="primary" class="split-pane__primary">
       <slot name="primary" />
     </div>
 
@@ -131,6 +201,7 @@ watch(
       v-if="open"
       ref="secondary"
       class="split-pane__secondary"
+      :style="secondaryStyle"
       role="region"
       :aria-label="secondaryLabel"
       tabindex="-1"
@@ -154,10 +225,12 @@ watch(
 
 <style scoped>
 /*
- * INHERITOR (§3.18): no background is declared anywhere in this file. The panes
- * inherit the ambient ink; their content (an AspCard for the secondary) sets
- * its own surface. The only paint here is the divider and the close control's
- * hover wash, both of which the contrast probe measures on the real surface.
+ * INHERITOR (§3.18): the container and its panes declare no background, with
+ * one stated exception: the pinned primary below (pinPrimary), which has to
+ * hide what scrolls beneath it. The panes inherit the ambient ink; their
+ * content (an AspCard for the secondary) sets its own surface. The only other
+ * paint is the divider and the close control's hover wash, both of which the
+ * contrast probe measures on the real surface.
  */
 
 .split-pane {
@@ -239,6 +312,24 @@ watch(
   min-height: 0;
 }
 
+/*
+ * pinPrimary, stacked (§3.204 Decision 2, system_3 #15491). The pane itself is
+ * the sticky element: a consumer's sticky child would stick only within this
+ * pane and scroll away with it. Its containing block is the .split-pane column,
+ * so it stays pinned through the whole secondary. The class is set only below
+ * md and within the height cap (script).
+ *
+ * The one background in this file, a stated exception to the inheritor role:
+ * a pinned layer has to hide what passes beneath it, so it paints the page
+ * surface. It paints nothing while not pinned.
+ */
+.split-pane--pinned .split-pane__primary {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-page);
+}
+
 /* Row layout from the md breakpoint up (min-width only, §1.6). 768px is
    SHELL_BREAKPOINT_PX (useMobile.js), the shell's one bound (§3.119). */
 @media (min-width: 768px) {
@@ -279,6 +370,15 @@ watch(
   /* 2:1 — primary-weighted. */
   .split-pane--ratio-2-1.split-pane--open .split-pane__primary {
     flex: 2 1 0;
+  }
+
+  /* pinPrimary has no effect side by side. The script sets the class only
+     below md; this keeps a frame where the class lags a resize from pinning
+     or painting the row layout. */
+  .split-pane--pinned .split-pane__primary {
+    position: static;
+    z-index: auto;
+    background: none;
   }
 }
 </style>

@@ -6,6 +6,21 @@ newest first. Each entry names the design ruling it implements.
 
 ## Unreleased
 
+- **AspSplitPane: `pinPrimary` keeps the stacked primary pane at the top of
+  the page** (system_3 #15491, §3.204 Decision 2; first consumer the Ice
+  Breaker admin console, #15482).
+  - New Boolean prop, default `false`. With the default nothing changes.
+  - Below `md`, when true, `.split-pane__primary` is `position: sticky; top:
+    0` with a `z-index` above the secondary, so it stays pinned while the
+    reader scrolls through the secondary.
+  - It pins only while the primary is at most 40% of the viewport's height,
+    measured with a `ResizeObserver` and re-read on resize. A taller primary
+    scrolls with the page.
+  - While pinned it paints `--surface-page` (a stated exception to the
+    inheritor role, §3.18); it paints nothing while not pinned.
+  - Opening the secondary scrolls its top to just below the pinned pane.
+  - From `md` up the prop has no effect.
+
 - **AspContent: a token wider than its column breaks inside it** (system_3
   #15330, the general form of #15209's T:2; design ack c100518, D11, §3.122
   P3).
